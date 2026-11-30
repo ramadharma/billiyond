@@ -1,10 +1,26 @@
+import { useEffect, useRef, useState } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { daysInMonth, exchange } from './model.js';
 import { dateText, displayMoney, empty, money } from './ui.jsx';
 
 export default function CashFlow({ entries, currency, month, rates, phone }) {
-  if (!entries.some((e) => ['income', 'expense', 'dividend'].includes(e.type)))
+  const chart = useRef(null);
+  const [inView, setInView] = useState(false);
+  const hasCashFlow = entries.some((e) => ['income', 'expense', 'dividend'].includes(e.type));
+
+  useEffect(() => {
+    if (!hasCashFlow || inView) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setInView(true);
+      observer.disconnect();
+    });
+    observer.observe(chart.current);
+    return () => observer.disconnect();
+  }, [hasCashFlow, inView]);
+
+  if (!hasCashFlow)
     return empty(
       'No cash flow yet',
       'Income and expenses for this month will appear here.',
@@ -39,7 +55,14 @@ export default function CashFlow({ entries, currency, month, rates, phone }) {
     '; cumulative expenses ' +
     money(curve[1].at(-1), currency);
   return (
-    <ChartContainer config={cashFlowConfig} className="cash-flow-chart" role="group" aria-label={label}>
+    <ChartContainer
+      ref={chart}
+      data-in-view={inView || undefined}
+      config={cashFlowConfig}
+      className="cash-flow-chart"
+      role="group"
+      aria-label={label}
+    >
       <ComposedChart data={data} margin={{ top: 12, right: 16, bottom: 4, left: 0 }} accessibilityLayer>
         <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="2 4" />
         <YAxis

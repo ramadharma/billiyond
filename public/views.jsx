@@ -30,6 +30,7 @@ import {
   cardHead,
   cardList,
   collection,
+  CountMoney,
   dateControl,
   dateText,
   displayMoney,
@@ -100,18 +101,20 @@ const changeLabel = (change, lowerIsGood = false) => {
   const tone = change === 0 ? 'neutral' : change < 0 === lowerIsGood ? 'green' : lowerIsGood ? 'red' : 'neutral';
   return badge((change > 0 ? '+' : change < 0 ? '−' : '') + Math.abs(change).toFixed(1) + '%', tone);
 };
-const metric = (label, glyph, value, sub, aside = '') => (
+const metric = (label, glyph, value, currency) => (
   <Panel className="metric">
     <CardHeader className="metric-head">
       <span className="metric-label">
         {icon(glyph, 16)}
         {label}
       </span>
-      {aside}
     </CardHeader>
     <CardContent className="metric-body">
-      <strong className="metric-value">{value}</strong>
-      <div className="metric-sub">{sub}</div>
+      <strong className="metric-value">
+        <CountMoney amount={value.total} currency={currency} />
+        {value.partial && badge('Partial', 'blue')}
+      </strong>
+      <div className="metric-sub" />
     </CardContent>
   </Panel>
 );
@@ -342,7 +345,7 @@ export function overview(s) {
         {label}
       </dt>
       <dd className="mini-amount">
-        <strong>{displayMoney(figure.total, cur, s.phone)}</strong>
+        <strong><CountMoney amount={figure.total} currency={cur} compact={s.phone} /></strong>
       </dd>
       <dd className="metric-sub">{note}</dd>
     </div>
@@ -363,7 +366,7 @@ export function overview(s) {
           <div>
             <h2 className="balance-label">{icon('wallet', 16)} Cash balance</h2>
             <strong className="balance-value">
-              {displayMoney(cash.total, cur, Math.abs(major(cash.total || 0, cur)) >= 100_000_000)}
+              <CountMoney amount={cash.total} currency={cur} compact={Math.abs(major(cash.total || 0, cur)) >= 100_000_000} />
             </strong>
             <div className="balance-meta">
               {badge(cur)}
@@ -415,7 +418,7 @@ export function overview(s) {
               </div>
             }
           >
-            <CashFlow key={month} entries={cashMoves} currency={cur} month={month} rates={rates} phone={s.phone} />
+            <CashFlow key={month + cur} entries={cashMoves} currency={cur} month={month} rates={rates} phone={s.phone} />
           </Suspense>
         </Panel>
         {collection(
@@ -566,7 +569,7 @@ export function wallets(s) {
               [w.provider, w.kind].filter(Boolean).join(' · '),
               symbol(walletGlyph(w)),
               <>
-                <div className="record-main">{displayMoney(amount, w.currency)}</div>
+                <div className="record-main"><CountMoney amount={amount} currency={w.currency} /></div>
                 {keyValues([
                   ['Currency', w.currency],
                   ['Opening date', dateText(w.date)],
@@ -607,7 +610,7 @@ export function goals(s) {
                 tonedStatus(state),
                 <>
                   <div className="goal-head">
-                    <span className="record-main">{displayMoney(g.total, g.wallet.currency)}</span>
+                    <span className="record-main"><CountMoney amount={g.total} currency={g.wallet.currency} /></span>
                     <strong className="goal-percent">{g.percent}%</strong>
                   </div>
                   {meter(g.percent, goal.name)}
@@ -664,7 +667,7 @@ export function debts(s) {
                 tonedStatus(state),
                 <>
                   <div className="goal-head">
-                    <span className="record-main">{displayMoney(remaining, debt.currency)}</span>
+                    <span className="record-main"><CountMoney amount={remaining} currency={debt.currency} /></span>
                     <span className="subtle">Remaining principal</span>
                   </div>
                   {meter(progress, 'Principal repaid')}
@@ -721,7 +724,7 @@ export function investments(s) {
               ? badge('Sold')
               : badge(a.type === 'btc' ? 'Bitcoin' : a.type === 'stock' ? 'IDX stock' : 'Fund'),
             <>
-              <div className="record-main">{displayMoney(p.value, a.currency)}</div>
+              <div className="record-main"><CountMoney amount={p.value} currency={a.currency} /></div>
               {keyValues([
                 ['Units held', p.quantity],
                 ['Open cost', displayMoney(p.cost, a.currency)],
@@ -851,7 +854,7 @@ export function subscriptions(s) {
                 titleCase(sub.cadence) + ' · ' + w.name,
                 tonedStatus(sub.ended ? 'Closed' : 'Active'),
                 <>
-                  <div className="record-main">{displayMoney(sub.amount, w.currency)}</div>
+                  <div className="record-main"><CountMoney amount={sub.amount} currency={w.currency} /></div>
                   {keyValues([
                     ['First bill', dateText(sub.date)],
                     ['Category', find(book.categories, sub.category)?.name]
@@ -961,9 +964,9 @@ export function reports(s) {
             ''
           )}
           <section className="stats" aria-label="Cash flow totals">
-            {metric('Income', 'income', showTotal(data.income, currency), '')}
-            {metric('Expenses', 'expense', showTotal(data.expense, currency), '')}
-            {metric('Net cash flow', 'layers', showTotal(data.net, currency), '')}
+            {metric('Income', 'income', data.income, currency)}
+            {metric('Expenses', 'expense', data.expense, currency)}
+            {metric('Net cash flow', 'layers', data.net, currency)}
           </section>
           <div className="dashboard-grid">
             {collection(

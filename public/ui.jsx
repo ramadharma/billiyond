@@ -1,4 +1,4 @@
-import { cloneElement, useState } from 'react';
+import { cloneElement, useLayoutEffect, useRef, useState } from 'react';
 import { TZDate } from 'react-day-picker';
 import {
   ArrowDownLeft,
@@ -211,6 +211,54 @@ export const displayMoney = (amount, currency, compact = false) => (
     {money(amount, currency, compact)}
   </bdi>
 );
+export function CountMoney({ amount, currency, compact = false }) {
+  const [displayed, setDisplayed] = useState(amount);
+  const previous = useRef({ amount: 0, currency });
+
+  useLayoutEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+    const from = previous.current.currency === currency ? (previous.current.amount ?? 0) : 0;
+    let frame;
+    const finish = () => {
+      cancelAnimationFrame(frame);
+      previous.current = { amount, currency };
+      setDisplayed(amount);
+    };
+
+    if (!motion.matches || !Number.isFinite(amount) || from === amount) {
+      finish();
+      return;
+    }
+
+    setDisplayed(from);
+    const start = performance.now();
+    const tick = (now) => {
+      const progress = Math.min(1, (now - start) / 480);
+      if (progress === 1 || !motion.matches) {
+        finish();
+        return;
+      }
+      const next = Math.round(from + (amount - from) * (1 - (1 - progress) ** 3));
+      previous.current = { amount: next, currency };
+      setDisplayed(next);
+      frame = requestAnimationFrame(tick);
+    };
+
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [amount, currency]);
+
+  if (displayed === amount) return displayMoney(amount, currency, compact);
+
+  const final = money(amount, currency, compact);
+  return (
+    <bdi className="amount counting-amount" title={money(amount, currency)}>
+      <span>{final}</span>
+      <span aria-hidden="true">{money(amount == null ? amount : displayed, currency, compact)}</span>
+    </bdi>
+  );
+}
+
 export const showTotal = (entry, currency, compact) => (
   <>
     {displayMoney(entry.total, currency, compact)}

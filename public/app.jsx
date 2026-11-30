@@ -83,7 +83,6 @@ let bookGeneration = 0;
 let expiryTimer;
 let locked = false;
 let pending;
-let overviewReveal;
 let currencyPending = false;
 const inputValue = (form) => Object.fromEntries([...new FormData(form)].filter(([key]) => key !== 'receipt'));
 const api = async (path, body, dataType = 'json') => {
@@ -125,15 +124,10 @@ const logo = (size = 24) => (
 function render() {
   if (locked || !s.book) return;
   const [pageName] = pages[s.view];
-  const revealElapsed = overviewReveal ? performance.now() - overviewReveal.started : Infinity;
-  const reveal =
-    s.view === 'overview' && revealElapsed < 500
-      ? { 'data-reveal': overviewReveal.kind, style: { '--reveal-elapsed': `${revealElapsed}ms` } }
-      : {};
   document.title = pageName + ' · Billiyond';
   drawPage(
     <div className="shell">
-      <aside className={`rail${s.menu ? ' open' : ''}`} id="rail">
+      <aside className={`rail${s.menu ? ' open' : ''}`} id="rail" inert={s.phone && !s.menu}>
         <a href="/" data-nav="overview" className="brand">
           {logo()}
           <span className="brand-word">Billiyond</span>
@@ -156,16 +150,14 @@ function render() {
           </Button>
         </div>
       </aside>
-      {s.menu && (
-        <Button
-          className="nav-scrim"
-          variant="ghost"
-          type="button"
-          data-action="menu"
-          aria-label="Close navigation"
-          tabIndex={-1}
-        />
-      )}
+      <button
+        className="nav-scrim"
+        type="button"
+        data-action="menu"
+        aria-label="Close navigation"
+        tabIndex={-1}
+        inert={!s.menu}
+      />
       <div className="workspace">
         <header className="topbar">
           <div className="crumb">
@@ -202,7 +194,7 @@ function render() {
             />
           </div>
         </header>
-        <main key={s.view} className="content" id="main" tabIndex={-1} inert={s.menu} {...reveal}>
+        <main key={s.view} className="content" id="main" tabIndex={-1} inert={s.menu}>
           {views[s.view](s)}
         </main>
       </div>
@@ -338,7 +330,6 @@ async function openApp() {
     clearTimeout(expiryTimer);
     if (session.expires) expiryTimer = setTimeout(() => renderGate(), Math.max(0, session.expires - Date.now()));
     setBook(book);
-    if (s.view === 'overview') overviewReveal = { kind: 'cards', started: performance.now() };
     render();
     refreshRates();
   } catch (error) {
@@ -350,7 +341,6 @@ function navigate(page, push = true) {
   if (!Object.hasOwn(pages, page)) return;
   closeDialog(false);
   if (push && location.pathname !== linkTo(page)) history.pushState({}, '', linkTo(page));
-  if (page === 'overview' && s.view !== page) overviewReveal = { kind: 'cards', started: performance.now() };
   s.view = page;
   s.page = 0;
   s.menu = false;
@@ -724,7 +714,6 @@ async function setFilter(filter, value) {
   } else if (filter === 'month') {
     if (s.month === value) return;
     s.month = value;
-    overviewReveal = { kind: 'chart', started: performance.now() };
   } else if (s.view === 'reports') s.filters[filter] = value;
   else s.tx[filter] = value;
   s.page = 0;
