@@ -59,3 +59,11 @@ The first deployment starts with an empty ledger and built-in categories. PINs, 
 Pushes to `main` in [ramadharma/billiyond](https://github.com/ramadharma/billiyond) trigger a production deploy through Cloudflare Workers Builds. Cloudflare runs `npm test && npm run build` from the repository root before `npx wrangler deploy`. The Pages entry point serves the updated Worker at the same URL. Preview builds are disabled. [Cloudflare Workers Git integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/)
 
 See the [product requirements](PRD.md) for ledger rules and acceptance scenarios.
+
+## iPhone Back Tap
+
+The [Catat Transaksi Billiyond shortcut](shortcuts/Catat%20Transaksi%20Billiyond.shortcut) prompts for the type, wallet, category, amount and name in Apple Shortcuts. It confirms the details before saving an income or expense with today's Jakarta date.
+
+1. Deploy the Worker and generate an access key with `openssl rand -hex 32`. Set it as the Worker secret `BILLIYOND_SHORTCUT_KEY` with `npx wrangler secret put BILLIYOND_SHORTCUT_KEY`. For local testing, pass it as an environment variable to `npm run dev`.
+2. Import the shortcut and replace the placeholder in its first Text action with the same key. The key can list active wallet and category choices and create transactions. Keep it in your personal copy of the shortcut.
+3. On iPhone, select **Catat Transaksi Billiyond** in **Settings → Accessibility → Touch → Back Tap → Double Tap**.

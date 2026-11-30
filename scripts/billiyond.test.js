@@ -56,6 +56,40 @@ test('PIN checks direct API access, rate limits invalid PINs, rotates and locks 
   assert.equal((await send('unlock', { pin: wrong })).status, 429);
 });
 
+test('Shortcuts can list choices and append income or expenses without a browser session', async () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  wallet(book, 'second-bca');
+  book.wallets[1].name = 'bca';
+  book.wallets[0].archived = true;
+  const { send, unlock, env } = await fixture(book);
+  const key = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '');
+  const request = (values, authorization = 'Bearer ' + key, path = 'shortcut/transaction') =>
+    worker.fetch(new Request(origin + '/api/' + path, {
+      method: values ? 'POST' : 'GET',
+      headers: { Authorization: authorization, 'Content-Type': 'application/json' },
+      body: values ? JSON.stringify(values) : undefined
+    }), env);
+
+  assert.equal((await request()).status, 503);
+  env.BILLIYOND_SHORTCUT_KEY = key;
+  assert.equal((await request(undefined, 'Bearer ' + '0'.repeat(64))).status, 401);
+  assert.equal((await request(undefined, 'Bearer ' + key, 'book')).status, 401);
+  const { wallets, expense, income } = await (await request()).json();
+  assert.deepEqual(wallets, ['bca · IDR']);
+  const values = { type: 'expense', name: 'Coffee', wallet: wallets[0], category: expense[0], amount: '25000' };
+  assert.equal((await request({ ...values, type: 'transfer' })).status, 400);
+  assert.equal((await request({ ...values, amount: '25.000,00' })).status, 400);
+  assert.equal((await request(values)).status, 201);
+  assert.equal((await request({ ...values, type: 'income', category: income[0], name: 'Freelance', id: book.wallets[0].id })).status, 201);
+
+  const saved = (await (await send('book', undefined, await unlock())).json()).book.transactions;
+  assert.deepEqual(saved.map(({ name, type, wallet, date }) => ({ name, type, wallet, date })), [
+    { name: 'Coffee', type: 'expense', wallet: 'second-bca', date: today() },
+    { name: 'Freelance', type: 'income', wallet: 'second-bca', date: today() }
+  ]);
+});
+
 test('editing a transfer replaces both native amounts and leaves cash flow unchanged apart from fees', async () => {
   const book = emptyBook();
   wallet(book, 'bca');

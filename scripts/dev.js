@@ -15,6 +15,7 @@ export async function localApi() {
   const demoFiles = new Map();
   const env = {
     DB, LOCAL_DEMO: demo, BILLIYOND_PIN: pin, SESSION_KEY: process.env.SESSION_KEY, COINGECKO_KEY: process.env.COINGECKO_KEY,
+    BILLIYOND_SHORTCUT_KEY: process.env.BILLIYOND_SHORTCUT_KEY,
     RECEIPTS: {
       async put(key, stream) {
         const bytes = await new Response(stream).arrayBuffer();

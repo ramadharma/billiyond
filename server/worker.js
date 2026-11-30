@@ -1,4 +1,4 @@
-import { emptyBook, find, mutate, requireRule, today } from '../public/model.js';
+import { active, emptyBook, find, mutate, requireRule, today } from '../public/model.js';
 import { exportSheets } from '../public/report.js';
 import { bitcoin, getRates } from './rates.js';
 import { xlsx } from './xlsx.js';
@@ -190,6 +190,49 @@ async function saveReceipt(req, env, db, id) {
   }
 }
 
+function shortcutChoices(items, label) {
+  const choices = new Map();
+  for (const item of items) {
+    let title = label(item);
+    while (choices.has(title)) title += ' · ' + item.id;
+    choices.set(title, item.id);
+  }
+  return choices;
+}
+
+const shortcutWallets = book => shortcutChoices(active(book.wallets), wallet => wallet.name + ' · ' + wallet.currency);
+const shortcutCategories = (book, type) =>
+  shortcutChoices(active(book.categories).filter(category => category.type === type), category => category.name);
+
+async function shortcutTransaction(req, db, key) {
+  if (!/^[a-f0-9]{64}$/.test(key || '')) return fail('The Billiyond shortcut is not enabled.', 503);
+  const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.get('Authorization') || '');
+  if (!token || !matches(token[1], key)) return fail('Check the access key in your shortcut.', 401);
+  if (req.method === 'GET') {
+    const { book } = await readBook(db);
+    return json({
+      types: ['expense', 'income'],
+      wallets: [...shortcutWallets(book).keys()],
+      expense: [...shortcutCategories(book, 'expense').keys()],
+      income: [...shortcutCategories(book, 'income').keys()]
+    });
+  }
+  if (req.method !== 'POST') return fail('Use GET or POST.', 405);
+  const { type, name, wallet, category, amount } = (await (await limitedBody(req, 4096)).json()) || {};
+  requireRule(type === 'expense' || type === 'income', 'Choose expense or income.');
+  requireRule(typeof amount === 'string' && /^\d+(?:[.,]\d+)?$/.test(amount), 'Enter an amount without thousands separators.');
+  const id = crypto.randomUUID();
+  const date = today();
+  await updateBook(db, book => {
+    mutate(book, 'transaction.save', {
+      id, type, name, date, amount: amount.replace(',', '.'),
+      wallet: shortcutWallets(book).get(wallet),
+      category: shortcutCategories(book, type).get(category)
+    });
+  });
+  return json({ message: 'Transaksi tersimpan di Billiyond.' }, 201);
+}
+
 async function handle(req, env) {
   const url = new URL(req.url);
   const path = url.pathname;
@@ -200,8 +243,9 @@ async function handle(req, env) {
     }
     return env.ASSETS.fetch(req);
   }
-  if (method !== 'GET' && method !== 'HEAD' && req.headers.get('Origin') !== url.origin) return fail('Open Billiyond to make changes.', 403);
   const db = env.DB.withSession?.('first-primary') || env.DB;
+  if (path === '/api/shortcut/transaction') return shortcutTransaction(req, db, env.BILLIYOND_SHORTCUT_KEY);
+  if (method !== 'GET' && method !== 'HEAD' && req.headers.get('Origin') !== url.origin) return fail('Open Billiyond to make changes.', 403);
   if (path === '/api/unlock' && method === 'POST') return unlock(req, env, db);
   const user = env.LOCAL_DEMO ? { id: 'demo', expires: null } : await session(req, env, db);
   if (path === '/api/session' && method === 'GET') return json({ unlocked: Boolean(user), demo: Boolean(env.LOCAL_DEMO), expires: user?.expires || null });
