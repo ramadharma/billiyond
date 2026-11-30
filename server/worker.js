@@ -204,31 +204,57 @@ const shortcutWallets = book => shortcutChoices(active(book.wallets), wallet => 
 const shortcutCategories = (book, type) =>
   shortcutChoices(active(book.categories).filter(category => category.type === type), category => category.name);
 
+function shortcutAmount(value) {
+  const text = typeof value === 'number' || typeof value === 'string' ? String(value) : '';
+  requireRule(/^\d+(?:[.,]\d+)?$/.test(text), 'Enter an amount without thousands separators.');
+  return text.replace(',', '.');
+}
+
 async function shortcutTransaction(req, db, key) {
   if (!/^[a-f0-9]{64}$/.test(key || '')) return fail('The Billiyond shortcut is not enabled.', 503);
   const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.get('Authorization') || '');
   if (!token || !matches(token[1], key)) return fail('Check the access key in your shortcut.', 401);
   if (req.method === 'GET') {
     const { book } = await readBook(db);
+    const wallets = shortcutWallets(book);
+    const expense = [...shortcutCategories(book, 'expense').keys()];
+    const income = [...shortcutCategories(book, 'income').keys()];
+    if (new URL(req.url).searchParams.get('version') === '2') {
+      return json({
+        types: ['Expense', 'Income', 'Transfer'],
+        wallets: [...wallets.keys()],
+        walletCurrencies: Object.fromEntries([...wallets].map(([label, id]) => [label, find(book.wallets, id).currency])),
+        Expense: expense,
+        Income: income
+      });
+    }
     return json({
       types: ['expense', 'income'],
-      wallets: [...shortcutWallets(book).keys()],
-      expense: [...shortcutCategories(book, 'expense').keys()],
-      income: [...shortcutCategories(book, 'income').keys()]
+      wallets: [...wallets.keys()],
+      expense,
+      income
     });
   }
   if (req.method !== 'POST') return fail('Use GET or POST.', 405);
-  const { type, name, wallet, category, amount } = (await (await limitedBody(req, 4096)).json()) || {};
-  requireRule(type === 'expense' || type === 'income', 'Choose expense or income.');
-  requireRule(typeof amount === 'string' && /^\d+(?:[.,]\d+)?$/.test(amount), 'Enter an amount without thousands separators.');
+  const { type: choice, name, wallet, category, amount, to, received } = (await (await limitedBody(req, 4096)).json()) || {};
+  const type = typeof choice === 'string' ? choice.toLowerCase() : '';
+  requireRule(['expense', 'income', 'transfer'].includes(type), 'Choose expense, income, or transfer.');
   const id = crypto.randomUUID();
   const date = today();
   await updateBook(db, book => {
-    mutate(book, 'transaction.save', {
-      id, type, name, date, amount: amount.replace(',', '.'),
-      wallet: shortcutWallets(book).get(wallet),
-      category: shortcutCategories(book, type).get(category)
-    });
+    const wallets = shortcutWallets(book);
+    const source = find(book.wallets, wallets.get(wallet));
+    requireRule(source, 'Choose an available wallet.');
+    const values = { id, type, name, date, amount: shortcutAmount(amount), wallet: source.id };
+    if (type === 'transfer') {
+      const destination = find(book.wallets, wallets.get(to));
+      requireRule(destination && destination.id !== source.id, 'Choose a different destination wallet.');
+      values.to = destination.id;
+      if (source.currency !== destination.currency) values.received = shortcutAmount(received);
+    } else {
+      values.category = shortcutCategories(book, type).get(category);
+    }
+    mutate(book, 'transaction.save', values);
   });
   return json({ message: 'Transaksi tersimpan di Billiyond.' }, 201);
 }

@@ -62,8 +62,8 @@ See the [product requirements](PRD.md) for ledger rules and acceptance scenarios
 
 ## iPhone Back Tap
 
-The [Catat Transaksi Billiyond shortcut](shortcuts/Catat%20Transaksi%20Billiyond.shortcut) prompts for the type, wallet, category, amount and name in Apple Shortcuts. It confirms the details before saving an income or expense with today's Jakarta date.
+The [Catat Transaksi Billiyond v2 shortcut](shortcuts/Catat%20Transaksi%20Billiyond%20v2.shortcut) records Expense, Income, or Transfer with today's Jakarta date. It uses numeric input for amounts, asks for the amount received on transfers between currencies, and shows a notification after saving.
 
 1. Deploy the Worker and generate an access key with `openssl rand -hex 32`. Set it as the Worker secret `BILLIYOND_SHORTCUT_KEY` with `npx wrangler secret put BILLIYOND_SHORTCUT_KEY`. For local testing, pass it as an environment variable to `npm run dev`.
 2. Import the shortcut and replace the placeholder in its first Text action with the same key. The key can list active wallet and category choices and create transactions. Keep it in your personal copy of the shortcut.
-3. On iPhone, select **Catat Transaksi Billiyond** in **Settings → Accessibility → Touch → Back Tap → Double Tap**.
+3. On iPhone, select **Catat Transaksi Billiyond v2** in **Settings → Accessibility → Touch → Back Tap → Double Tap**. The existing key works with v2.

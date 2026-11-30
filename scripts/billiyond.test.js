@@ -56,10 +56,12 @@ test('PIN checks direct API access, rate limits invalid PINs, rotates and locks 
   assert.equal((await send('unlock', { pin: wrong })).status, 429);
 });
 
-test('Shortcuts can list choices and append income or expenses without a browser session', async () => {
+test('Shortcuts can list choices and record income, expenses, and transfers without a browser session', async () => {
   const book = emptyBook();
   wallet(book, 'bca');
   wallet(book, 'second-bca');
+  wallet(book, 'pocket');
+  wallet(book, 'dollars', '10', 'USD');
   book.wallets[1].name = 'bca';
   book.wallets[0].archived = true;
   const { send, unlock, env } = await fixture(book);
@@ -76,17 +78,29 @@ test('Shortcuts can list choices and append income or expenses without a browser
   assert.equal((await request(undefined, 'Bearer ' + '0'.repeat(64))).status, 401);
   assert.equal((await request(undefined, 'Bearer ' + key, 'book')).status, 401);
   const { wallets, expense, income } = await (await request()).json();
-  assert.deepEqual(wallets, ['bca · IDR']);
+  assert.deepEqual(wallets, ['bca · IDR', 'pocket · IDR', 'dollars · USD']);
+  const options = await (await request(undefined, 'Bearer ' + key, 'shortcut/transaction?version=2')).json();
+  assert.deepEqual(options.types, ['Expense', 'Income', 'Transfer']);
+  assert.equal(options.walletCurrencies['dollars · USD'], 'USD');
   const values = { type: 'expense', name: 'Coffee', wallet: wallets[0], category: expense[0], amount: '25000' };
   assert.equal((await request({ ...values, type: 'transfer' })).status, 400);
   assert.equal((await request({ ...values, amount: '25.000,00' })).status, 400);
   assert.equal((await request(values)).status, 201);
   assert.equal((await request({ ...values, type: 'income', category: income[0], name: 'Freelance', id: book.wallets[0].id })).status, 201);
+  const transfer = { type: 'Transfer', name: 'Move cash', wallet: wallets[0], amount: 50000 };
+  assert.equal((await request({ ...transfer, to: wallets[0] })).status, 400);
+  assert.equal((await request({ ...transfer, to: wallets[1] })).status, 201);
+  assert.equal((await request({ ...transfer, to: wallets[2] })).status, 400);
+  assert.equal((await request({ ...transfer, to: wallets[2], received: 3.25 })).status, 201);
 
   const saved = (await (await send('book', undefined, await unlock())).json()).book.transactions;
-  assert.deepEqual(saved.map(({ name, type, wallet, date }) => ({ name, type, wallet, date })), [
+  assert.deepEqual(saved.slice(0, 2).map(({ name, type, wallet, date }) => ({ name, type, wallet, date })), [
     { name: 'Coffee', type: 'expense', wallet: 'second-bca', date: today() },
     { name: 'Freelance', type: 'income', wallet: 'second-bca', date: today() }
+  ]);
+  assert.deepEqual(saved.slice(2).map(({ type, to, amount, received }) => ({ type, to, amount, received })), [
+    { type: 'transfer', to: 'pocket', amount: 50000, received: 50000 },
+    { type: 'transfer', to: 'dollars', amount: 50000, received: 325 }
   ]);
 });
 
