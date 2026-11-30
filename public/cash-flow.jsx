@@ -63,7 +63,7 @@ export default function CashFlow({ entries, currency, month, rates, phone }) {
       role="group"
       aria-label={label}
     >
-      <ComposedChart data={data} margin={{ top: 12, right: 16, bottom: 4, left: 0 }} accessibilityLayer>
+      <ComposedChart data={data} margin={{ top: 8, right: 20, bottom: 4, left: 0 }} accessibilityLayer>
         <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="2 4" />
         <YAxis
           width={phone ? 56 : 68}

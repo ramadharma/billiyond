@@ -49,7 +49,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle
@@ -279,14 +278,13 @@ export function Panel({ className = '', ...props }) {
   return <Card className={`card gap-0 p-0 ring-0 ${className}`} {...props} />;
 }
 
-export function cardHead(title, action, description, Heading = 'h2') {
+export function cardHead(title, glyph, action, Heading = 'h2') {
   return (
     <CardHeader className="card-head">
       <div className="card-title">
         <CardTitle>
-          <Heading>{title}</Heading>
+          <Heading className="card-heading">{icon(glyph, 16)}<span>{title}</span></Heading>
         </CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
       </div>
       {action && <CardAction className="card-action self-auto">{action}</CardAction>}
     </CardHeader>
@@ -295,10 +293,14 @@ export function cardHead(title, action, description, Heading = 'h2') {
 
 export const cardActions = (buttons) =>
   buttons ? <CardFooter className="card-foot card-actions actions">{buttons}</CardFooter> : null;
-export const collection = (title, content, { action, description, className = '', heading, key } = {}) => (
+export const collection = (title, content, { action, description, className = '', footer, glyph = 'layers', heading, key } = {}) => (
   <Panel className={`collection ${className}`} key={key}>
-    {cardHead(title, action, description, heading)}
-    {content}
+    {cardHead(title, glyph, action, heading)}
+    <CardContent className="card-body">
+      {description && <p className="card-note">{description}</p>}
+      {content}
+    </CardContent>
+    {footer}
   </Panel>
 );
 const keyed = (rows) => rows.map((row, index) => cloneElement(row, { key: row.key ?? index }));
@@ -357,6 +359,7 @@ export const statusTone = (state) =>
     Overdue: 'red',
     Due: 'red',
     Paid: 'green',
+    Active: 'green',
     Settled: 'green',
     Reached: 'green',
     Partial: 'blue',

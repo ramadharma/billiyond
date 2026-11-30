@@ -181,7 +181,7 @@ function render() {
               </BreadcrumbList>
             </Breadcrumb>
           </div>
-          <div className="top-actions">
+          <div className="top-actions" inert={s.menu}>
             {s.demo && badge('Demo', 'neutral', false, 'outline')}
             <Dropdown
               className="btn small currency-control"
@@ -777,10 +777,19 @@ document.addEventListener(
   { passive: true }
 );
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && s.menu && !dialogContext) {
+  if (!s.menu || dialogContext) return;
+  const menu = root.querySelector('.mobile-menu');
+  if (event.key === 'Escape') {
     s.menu = false;
     render();
-    root.querySelector('.mobile-menu')?.focus();
+    menu?.focus();
+  } else if (event.key === 'Tab') {
+    const first = root.querySelector('.rail .brand');
+    if ((!event.shiftKey && document.activeElement === menu) ||
+        (event.shiftKey && document.activeElement === first)) {
+      event.preventDefault();
+      (event.shiftKey ? menu : first)?.focus();
+    }
   }
 });
 document.addEventListener('visibilitychange', () => {

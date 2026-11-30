@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import { CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
   active,
@@ -41,6 +41,7 @@ import {
   itemBtn,
   keyValues,
   link,
+  linkTo,
   listRow,
   meter,
   money,
@@ -62,6 +63,11 @@ import {
 const CashFlow = lazy(() => import('./cash-flow.jsx'));
 
 const add = (label, action) => btn(label, action, { classes: 'primary', glyph: 'plus' });
+const cardLink = (label, page) => (
+  <a className="card-link" href={linkTo(page)} data-nav={page} aria-label={label}>
+    {icon('arrow', 18)}
+  </a>
+);
 const edit = (action, id) => itemBtn('Edit', action, id, 'edit');
 const nameWith = (name, desc, glyph, tone) => (
   <div className="with-icon">
@@ -80,10 +86,13 @@ const nameWith = (name, desc, glyph, tone) => (
     </div>
   </div>
 );
-const record = (name, description, right, content, actions) => (
+const record = (name, glyph, description, right, content, actions) => (
   <Panel className="record">
-    {cardHead(name, right, description)}
-    <CardContent className="record-body">{content}</CardContent>
+    {cardHead(name, glyph, right)}
+    <CardContent className="card-body record-body">
+      {description && <p className="record-note">{description}</p>}
+      {content}
+    </CardContent>
     {cardActions(actions)}
   </Panel>
 );
@@ -103,13 +112,8 @@ const changeLabel = (change, lowerIsGood = false) => {
 };
 const metric = (label, glyph, value, currency) => (
   <Panel className="metric">
-    <CardHeader className="metric-head">
-      <span className="metric-label">
-        {icon(glyph, 16)}
-        {label}
-      </span>
-    </CardHeader>
-    <CardContent className="metric-body">
+    {cardHead(label, glyph, undefined, 'h3')}
+    <CardContent className="card-body metric-body">
       <strong className="metric-value">
         <CountMoney amount={value.total} currency={currency} />
         {value.partial && badge('Partial', 'blue')}
@@ -194,7 +198,11 @@ function billRow(bill, book, onDashboard = false) {
     <>
       {tonedStatus(status)}
       {displayMoney(payment?.amount ?? sub.amount, w.currency)}
-      {action && btn(action, 'bill-payment', { classes: 'small', data })}
+      {action && (onDashboard ? (
+        <Button type="button" variant="outline" size="xs" data-action="bill-payment" {...data}>
+          {action}
+        </Button>
+      ) : btn(action, 'bill-payment', { classes: 'small', data }))}
     </>
   );
 }
@@ -401,6 +409,7 @@ export function overview(s) {
         <Panel className="chart-card">
           {cardHead(
             'Cash flow',
+            'layers',
             <div className="chart-legend">
               <span>
                 <i className="chart-swatch income"></i>Income
@@ -408,49 +417,48 @@ export function overview(s) {
               <span>
                 <i className="chart-swatch expense"></i>Expenses
               </span>
-            </div>,
-            'Income and expenses accumulated over the month'
+            </div>
           )}
-          <Suspense
-            fallback={
-              <div className="cash-flow-loading" role="status">
-                Loading cash flow…
-              </div>
-            }
-          >
-            <CashFlow key={month + cur} entries={cashMoves} currency={cur} month={month} rates={rates} phone={s.phone} />
-          </Suspense>
+          <CardContent className="card-body chart-body">
+            <Suspense
+              fallback={
+                <div className="cash-flow-loading" role="status">
+                  Loading cash flow…
+                </div>
+              }
+            >
+              <CashFlow key={month + cur} entries={cashMoves} currency={cur} month={month} rates={rates} phone={s.phone} />
+            </Suspense>
+          </CardContent>
         </Panel>
         {collection(
           'Wallets',
-          listWallets.length ? (
-            <>
-              {cardList(listWallets, ['Wallet', 'Balance'])}
+          listWallets.length
+            ? cardList(listWallets, ['Wallet', 'Balance'])
+            : empty('No cash balances', 'Add a wallet to track its balance.', 'wallet'),
+          {
+            glyph: 'wallet',
+            action: cardLink('View wallets', 'wallets'),
+            footer: listWallets.length > 0 && (
               <CardFooter className="card-foot">
                 {visibleWallets.length > 5
                   ? 'Showing 5 of ' + visibleWallets.length + ' wallets'
                   : 'Balances in original currency'}
               </CardFooter>
-            </>
-          ) : (
-            empty('No cash balances', 'Add a wallet to track its balance.', 'wallet')
-          ),
-          { action: link('View wallets', 'wallets') }
+            )
+          }
         )}
       </div>
       <div className="dashboard-grid">
         {collection('Recent transactions', table(entries.slice(0, 5), book, { compact: true }), {
-          action: link('View all', 'transactions')
+          glyph: 'transactions', action: cardLink('View recent transactions', 'transactions')
         })}
         {collection(
           'Savings goals',
           goals.length
-            ? cardList(
-                goals.map((g) => goalItem(g, s)),
-                ['Goal', 'Progress']
-              )
+            ? cardList(goals.map((g) => goalItem(g, s)))
             : empty('No active goals', 'Link a wallet to a savings target.', 'goals'),
-          { action: link('View goals', 'goals') }
+          { glyph: 'goals', action: cardLink('View goals', 'goals') }
         )}
       </div>
       <div className="dashboard-grid">
@@ -459,11 +467,9 @@ export function overview(s) {
           upcoming.length
             ? cardList(upcoming.slice(0, 5).map((bill) => billRow(bill, book, true)))
             : empty('You’re up to date', 'There are no bills due in the next 7 days.', 'calendar'),
-          { action: link('View subscriptions', 'subscriptions'), description: 'Due in the next 7 days or overdue' }
+          { glyph: 'subscriptions', action: cardLink('View subscriptions', 'subscriptions'), className: 'upcoming-bills' }
         )}
-        {collection('Investments and debts', cardList(positions, ['Position', 'Amount']), {
-          description: 'Separate from your cash balance'
-        })}
+        {collection('Investments and debts', cardList(positions), { glyph: 'investments' })}
       </div>
     </>
   );
@@ -537,7 +543,8 @@ export function transactions(s) {
           ? table(list.slice(page * size, (page + 1) * size), book, { editable: true })
           : book.wallets.length
             ? empty('No matching transactions', 'Try a different search or clear a filter.', 'transactions')
-            : noWallet()
+            : noWallet(),
+        { glyph: 'transactions' }
       )}
       {list.length > size ? (
         paginator(list.length, page, size)
@@ -566,8 +573,9 @@ export function wallets(s) {
             const amount = balance(w, entries);
             return record(
               w.name,
+              walletGlyph(w),
               [w.provider, w.kind].filter(Boolean).join(' · '),
-              symbol(walletGlyph(w)),
+              null,
               <>
                 <div className="record-main"><CountMoney amount={amount} currency={w.currency} /></div>
                 {keyValues([
@@ -606,6 +614,7 @@ export function goals(s) {
               const state = goal.closed ? 'Closed' : positionStatus(g.percent, g.partial, g.stale);
               return record(
                 goal.name,
+                'goals',
                 g.wallet.name,
                 tonedStatus(state),
                 <>
@@ -663,6 +672,7 @@ export function debts(s) {
               const state = !remaining ? 'Settled' : debt.due && debt.due < today() ? 'Overdue' : 'Active';
               return record(
                 debt.name,
+                'debts',
                 debt.existing ? 'Opening debt record' : find(book.wallets, debt.wallet).name,
                 tonedStatus(state),
                 <>
@@ -719,6 +729,7 @@ export function investments(s) {
             : 'Price unavailable';
           return record(
             a.name,
+            'investments',
             a.symbol + ' · ' + find(book.wallets, a.wallet).name,
             p.quantity === '0'
               ? badge('Sold')
@@ -773,6 +784,7 @@ export function investments(s) {
           const d = projectSummary(p);
           return record(
             p.name,
+            'briefcase',
             p.closed ? 'Closed ' + shortDate(p.closed) : 'Personal project',
             tonedStatus(p.closed ? 'Closed' : 'Active'),
             <>
@@ -851,6 +863,7 @@ export function subscriptions(s) {
               const w = find(book.wallets, sub.wallet);
               return record(
                 sub.name,
+                'subscriptions',
                 titleCase(sub.cadence) + ' · ' + w.name,
                 tonedStatus(sub.ended ? 'Closed' : 'Active'),
                 <>
@@ -885,7 +898,8 @@ export function subscriptions(s) {
                     ? 'Confirmed payments will appear here.'
                     : 'Add a subscription to see its billing schedule.',
                   'subscriptions'
-                )
+                ),
+            { glyph: 'subscriptions' }
           )}
           {paginator(data.length, page, pageSize)}
         </>
@@ -981,7 +995,8 @@ export function reports(s) {
                     ),
                     ['Category', 'Amount']
                   )
-                : empty('No expenses in this period', 'Choose a wider date range to see more activity.', 'reports')
+                : empty('No expenses in this period', 'Choose a wider date range to see more activity.', 'reports'),
+              { glyph: 'expense' }
             )}
             {collection(
               'Cash balance',
@@ -993,16 +1008,18 @@ export function reports(s) {
                     ['Wallet', 'Balance']
                   )
                 : empty('No wallets in this period', '', 'wallet'),
-              { action: showTotal(data.cash, currency), description: 'As of ' + dateText(data.asOf) }
+              { glyph: 'wallet', action: showTotal(data.cash, currency), description: 'As of ' + dateText(data.asOf) }
             )}
           </div>
           {valuationRows.length
             ? collection('Latest valuations', cardList(valuationRows, ['Position', 'Value']), {
+                glyph: 'investments',
                 description: 'Valuations use the latest recorded price for each position',
                 className: 'section-gap'
               })
             : ''}
           {collection('Period activity', table(data.entries.slice(page * size, (page + 1) * size), book), {
+            glyph: 'transactions',
             description: 'Cash flow and other wallet movements',
             className: 'section-gap'
           })}
@@ -1058,7 +1075,8 @@ export function settings(s) {
               nameWith('Session', 'End access on this device.', 'lock'),
               btn('Lock Billiyond', 'lock', { glyph: 'lock' })
             )
-          ])
+          ]),
+          { glyph: 'settings' }
         )
       ) : (
         <div className="details-grid">
@@ -1076,7 +1094,7 @@ export function settings(s) {
                     )
                   )
                 : empty('No categories yet', '', kind),
-              { key: kind }
+              { glyph: kind, key: kind }
             );
           })}
         </div>
