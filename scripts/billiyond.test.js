@@ -1,0 +1,247 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../server/worker.js';
+import { emptyBook, ledger, mutate, balance, bills, position, debtSummary, goalSummary, projectSummary, today } from '../public/model.js';
+import { report, exportSheets } from '../public/report.js';
+import { localDB } from './local-db.js';
+
+const day = '2026-01-31';
+const second = '2026-02-01';
+const wallet = (book, id, opening = '1000000', currency = 'IDR', kind = 'Spending') =>
+  mutate(book, 'wallet.save', { id, name: id, opening, currency, kind, date: day });
+const usdFor = date => ({ ['IDR:USD:' + date]: { rate: '0.0000625', date } });
+const canaryPin = String(100_000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900_000);
+const origin = 'https://billiyond.example';
+async function fixture(book = emptyBook()) {
+  const uploads = new Map();
+  const env = {
+    DB: await localDB(':memory:', book), BILLIYOND_PIN: canaryPin, SESSION_KEY: crypto.randomUUID() + crypto.randomUUID(),
+    RECEIPTS: {
+      async put(key, data) { uploads.set(key, await new Response(data).arrayBuffer()); },
+      async get(key) { return uploads.get(key); },
+      async delete(key) { uploads.delete(key); }
+    }
+  };
+  const send = (path, values, session = '') => worker.fetch(new Request(origin + '/api/' + path, {
+    method: values ? 'POST' : 'GET', headers: { Origin: origin, Cookie: session, ...((values && !(values instanceof FormData)) ? { 'Content-Type': 'application/json' } : {}) },
+    body: values ? (values instanceof FormData ? values : JSON.stringify(values)) : undefined
+  }), env);
+  const unlock = async () => {
+    const res = await send('unlock', { pin: env.BILLIYOND_PIN });
+    assert.equal(res.status, 200);
+    const set = res.headers.get('Set-Cookie');
+    assert.match(set, /Secure; HttpOnly; SameSite=Strict/);
+    return set.split(';')[0];
+  };
+  return { send, unlock, env, uploads };
+}
+
+test('PIN checks direct API access, rate limits invalid PINs, rotates and locks device sessions', async () => {
+  const { send, unlock, env } = await fixture();
+  for (const path of ['book', 'export', 'receipts/test']) assert.equal((await send(path)).status, 401);
+  const first = await unlock();
+  const second = await unlock();
+  assert.equal((await send('book', undefined, first)).status, 200);
+  await send('lock', {}, first);
+  assert.equal((await send('book', undefined, first)).status, 401);
+  assert.equal((await send('book', undefined, second)).status, 200);
+  assert.match(second, /^moony_session=/);
+  env.MOONY_PIN = env.BILLIYOND_PIN;
+  delete env.BILLIYOND_PIN;
+  assert.equal((await send('book', undefined, second)).status, 200);
+  const wrong = canaryPin === '000000' ? '111111' : '000000';
+  env.MOONY_PIN = wrong;
+  assert.equal((await send('book', undefined, second)).status, 401);
+  for (let i = 0; i < 5; i++) assert.equal((await send('unlock', { pin: canaryPin })).status, 401);
+  assert.equal((await send('unlock', { pin: wrong })).status, 429);
+});
+
+test('editing a transfer replaces both native amounts and leaves cash flow unchanged apart from fees', async () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  wallet(book, 'pocket');
+  wallet(book, 'dollars', '50', 'USD');
+  const { send, unlock } = await fixture(book);
+  const phone = await unlock();
+  const desktop = await unlock();
+  const transfer = { id: 't1', type: 'transfer', name: 'Pocket top-up', date: day, wallet: 'bca', to: 'pocket', amount: '500000' };
+  let res = await send('book', { action: 'transaction.save', values: transfer }, phone);
+  assert.equal(res.status, 200);
+  let current = (await (await send('book', undefined, desktop)).json()).book;
+  let entries = ledger(current);
+  assert.equal(balance(current.wallets[0], entries), 500_000);
+  assert.equal(balance(current.wallets[1], entries), 1_500_000);
+  assert.equal(entries.length, 1);
+  assert.equal(report(current, { start: day, end: day }, {}).expense.total, 0);
+  res = await send('book', { action: 'transaction.save', values: { ...transfer, to: 'dollars', amount: '160000', received: '10.32', fee: '2500' } }, phone);
+  assert.equal(res.status, 200);
+  current = (await (await send('book', undefined, desktop)).json()).book;
+  entries = ledger(current);
+  assert.deepEqual(current.wallets.map(w => balance(w, entries)), [837_500, 1_000_000, 6032]);
+  assert.equal(entries.filter(e => e.type === 'transfer').length, 1);
+  assert.equal(report(current, { start: day, end: day }, {}).expense.total, 2500);
+  mutate(current, 'settings.save', { currency: 'USD' });
+  const r = report(current, { start: day, end: day }, usdFor(day));
+  assert.equal(r.expense.total, 16);
+  assert.equal(r.wallets[0].balance, 837_500);
+  assert.equal(r.entries[0].received, 1032);
+});
+
+test('repayment corrections recalculate progress and wallet movements in both directions', () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  for (const [id, kind] of [['d', 'owed'], ['r', 'lent']]) {
+    mutate(book, 'debt.save', { id, kind, name: id, date: day, wallet: 'bca', amount: '150000', existing: 'no' });
+    mutate(book, 'debt.pay', { id, payment: id + '-1', date: second, wallet: 'bca', amount: kind === 'owed' ? '60000' : '40000', fee: '1000' });
+  }
+  assert.deepEqual(book.debts.map(debtSummary), [{ paid: 60_000, remaining: 90_000 }, { paid: 40_000, remaining: 110_000 }]);
+  assert.equal(balance(book.wallets[0], ledger(book)), 980_000);
+  mutate(book, 'debt.pay', { id: 'd', payment: 'd-1', date: second, wallet: 'bca', amount: '50000' });
+  assert.equal(debtSummary(book.debts[0]).remaining, 100_000);
+  assert.equal(balance(book.wallets[0], ledger(book)), 991_000);
+});
+
+test('investment goal uses its linked pocket and weighted-average cost survives a partial sale', () => {
+  const book = emptyBook();
+  wallet(book, 'invest', '2000000', 'IDR', 'Investment');
+  wallet(book, 'savings', '900000');
+  mutate(book, 'goal.save', { id: 'one', name: 'Investing', wallet: 'invest', target: '5000000' });
+  mutate(book, 'goal.save', { id: 'two', name: 'Savings', wallet: 'savings', target: '1000000' });
+  mutate(book, 'asset.save', { id: 'asset', type: 'stock', name: 'Bank', symbol: 'BANK', wallet: 'invest', currency: 'IDR', date: day, quantity: '1', cost: '100000' });
+  mutate(book, 'asset.trade', { id: 'asset', trade: 'a', kind: 'buy', quantity: '2', price: '110000', fee: '10000', date: day, wallet: 'invest' });
+  mutate(book, 'price.save', { id: 'asset', date: day, price: '150000' });
+  assert.deepEqual(book.goals.map(g => goalSummary(g, book, ledger(book), {}).total), [2_220_000, 900_000]);
+  mutate(book, 'asset.trade', { id: 'asset', trade: 'b', kind: 'sell', quantity: '1', price: '140000', fee: '5000', date: second, wallet: 'invest' });
+  const pos = position(book.assets[0], book.prices);
+  assert.equal(pos.quantity, '2');
+  assert.equal(pos.cost, 220_000);
+  assert.equal(pos.realized, 25_000);
+  assert.equal(pos.profit, 80_000);
+  assert.equal(pos.proceeds, 135_000);
+});
+
+test('project payout and closure use actual principal returned and earnings', () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  mutate(book, 'project.save', { id: 'proj', name: 'Studio', wallet: 'bca', amount: '1000000', date: day });
+  mutate(book, 'project.payout', { id: 'proj', entry: 'one', wallet: 'bca', principal: '850000', earnings: '250000', date: second });
+  mutate(book, 'project.close', { id: 'proj' });
+  const result = projectSummary(book.projects[0]);
+  assert.equal(result.remaining, 150_000);
+  assert.equal(result.profit / result.capital, .1);
+  assert.equal(balance(book.wallets[0], ledger(book)), 1_100_000);
+});
+
+test('monthly end-of-month recurrence restores the first due day and concurrent confirmations are atomic', async () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  mutate(book, 'subscription.save', { id: 'sub', name: 'Membership', wallet: 'bca', amount: '275000', category: 'subscriptions', cadence: 'monthly', date: day });
+  assert.deepEqual(bills(book, '2026-03-31').map(b => b.date), [day, '2026-02-28', '2026-03-31']);
+  const { send, unlock } = await fixture(book);
+  const first = await unlock();
+  const second = await unlock();
+  const values = { id: 'sub', wallet: 'bca', amount: '275000', due: day, date: day };
+  const paid = await Promise.all([
+    send('book', { values: { ...values, payment: 'pay-1' }, action: 'subscription.pay' }, first),
+    send('book', { values: { ...values, payment: 'pay-2' }, action: 'subscription.pay' }, second)
+  ]);
+  assert.deepEqual(paid.map(r => r.status), [200, 200]);
+  let current = (await (await send('book', undefined, first)).json()).book;
+  assert.equal(ledger(current).length, 1);
+  assert.equal(balance(current.wallets[0], ledger(current)), 725_000);
+  await send('book', { values: { id: 'sub', due: day }, action: 'subscription.unpay' }, first);
+  current = (await (await send('book', undefined, second)).json()).book;
+  assert.equal(ledger(current).length, 0);
+  assert.equal(balance(current.wallets[0], ledger(current)), 1_000_000);
+});
+
+test('receipt limits and failed replacements preserve the posted expense and previous receipt', async () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  mutate(book, 'transaction.save', { id: 'receipt-demo', type: 'expense', name: 'Coffee', wallet: 'bca', amount: '25000', category: 'food', date: day });
+  const { send, unlock, env } = await fixture(book);
+  const session = await unlock();
+  const data = new FormData();
+  const original = '%PDF-1.7\n%%EOF';
+  data.set('receipt', new Blob([original], { type: 'application/pdf' }), 'copy.pdf');
+  assert.equal((await send('receipts/receipt-demo', data, session)).status, 200);
+  const large = new FormData();
+  large.set('receipt', new Blob([original, new Uint8Array(5 * 1024 * 1024)], { type: 'application/pdf' }), 'large.pdf');
+  assert.equal((await send('receipts/receipt-demo', large, session)).status, 413);
+  env.RECEIPTS.put = () => Promise.reject(new Error('quota'));
+  assert.equal((await send('receipts/receipt-demo', data, session)).status, 503);
+  assert.equal(await (await send('receipts/receipt-demo', undefined, session)).text(), original);
+  const updated = (await (await send('book', undefined, session)).json()).book;
+  assert.equal(ledger(updated).length, 1);
+});
+
+test('CoinGecko throttles failures globally and falls back to its last provider timestamp', async () => {
+  const book = emptyBook();
+  wallet(book, 'invest', '0', 'USD', 'Investment');
+  mutate(book, 'asset.save', { id: 'btc', type: 'btc', currency: 'USD', wallet: 'invest', date: day, name: 'Bitcoin', quantity: '0.05', cost: '1000' });
+  const { send, unlock, env } = await fixture(book);
+  env.COINGECKO_KEY = crypto.randomUUID();
+  const before = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return calls > 1 ? new Response('', { status: 503 }) : Response.json({ bitcoin: { usd: 90_000, last_updated_at: 1790000000 } });
+  };
+  try {
+    const session = await unlock();
+    let data = await (await send('book', undefined, session)).json();
+    assert.equal(data.book.prices['btc:BTC:USD'].date, new Date(1790000000 * 1000).toISOString());
+    await env.DB.prepare('UPDATE gate SET until = 0 WHERE name = ?').bind('btc').run();
+    data = await (await send('bitcoin', {}, session)).json();
+    assert.match(data.message, /unavailable/);
+    assert.equal(data.book.prices['btc:BTC:USD'].price, '90000');
+    await send('bitcoin', {}, session);
+    assert.equal(calls, 2);
+  } finally { globalThis.fetch = before; }
+});
+
+test('report date filters preserve original amounts and exports seven worksheet sections', async () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  for (const [id, date] of [['first', day], ['second', second]]) mutate(book, 'transaction.save', { id, type: 'expense', name: id, wallet: 'bca', amount: '53000', date, category: 'food' });
+  const filters = { start: second, end: second, wallet: 'bca' };
+  const sheets = exportSheets(book, filters, {});
+  assert.equal(Object.keys(sheets).length, 7);
+  assert.equal(sheets.Transactions.length, 2);
+  assert.equal(sheets.Transactions[1][1], 'second');
+  assert.equal(sheets.Transactions[1][5], 53_000);
+  assert.equal(sheets.Wallets[1][6], 894_000);
+  const { send, unlock } = await fixture(book);
+  const first = await unlock();
+  const res = await send('export?start=' + second + '&end=' + second, undefined, first);
+  assert.match(res.headers.get('Content-Type'), /spreadsheet/);
+  const zip = new Uint8Array(await res.arrayBuffer());
+  assert.deepEqual([...zip.slice(0, 4)], [80, 75, 3, 4]);
+});
+
+test('historical FX uses the closest preceding publication and caches the series', async () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  mutate(book, 'settings.save', { currency: 'USD' });
+  mutate(book, 'transaction.save', { id: 'coffee', type: 'expense', name: 'Coffee', wallet: 'bca', amount: '25000', category: 'food', date: second });
+  const { send, unlock } = await fixture(book);
+  const before = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async url => {
+    calls++;
+    const historical = new URL(url).searchParams.has('from');
+    return Response.json(historical ? [
+      { date: '2026-01-30', base: 'IDR', quote: 'USD', rate: 0.0000625 },
+      { date: '2026-02-02', base: 'IDR', quote: 'USD', rate: 0.000061 }
+    ] : [{ date: '2026-11-25', base: 'IDR', quote: 'USD', rate: 0.000063 }]);
+  };
+  try {
+    const session = await unlock();
+    const path = 'rates?start=' + second + '&end=' + second;
+    const r = await (await send(path, undefined, session)).json();
+    assert.deepEqual(r.rates['IDR:USD:' + second], { date: '2026-01-30', rate: '0.0000625' });
+    assert.equal(report(book, { start: second, end: second }, r.rates).expense.total, 156);
+    assert.deepEqual(await (await send(path, undefined, session)).json(), r);
+    assert.equal(calls, 2);
+  } finally { globalThis.fetch = before; }
+});

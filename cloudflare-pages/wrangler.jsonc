@@ -1,0 +1,6 @@
+{
+  "name": "billiyond",
+  "compatibility_date": "2026-11-26",
+  "pages_build_output_dir": "./public",
+  "services": [{ "binding": "BILLIYOND", "service": "billiyond" }]
+}

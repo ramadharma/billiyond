@@ -1,0 +1,26 @@
+CREATE TABLE IF NOT EXISTS book (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  version INTEGER NOT NULL
+);
+INSERT OR IGNORE INTO book (id, version) VALUES (1, 0);
+CREATE TABLE IF NOT EXISTS records (
+  section TEXT NOT NULL,
+  id TEXT NOT NULL,
+  data TEXT NOT NULL,
+  PRIMARY KEY (section, id)
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS session_expiry ON sessions (expires);
+CREATE TABLE IF NOT EXISTS gate (
+  name TEXT PRIMARY KEY,
+  until INTEGER NOT NULL,
+  count INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rates (
+  key TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
+  checked INTEGER NOT NULL
+);

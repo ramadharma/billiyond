@@ -1,0 +1,25 @@
+{
+  "name": "billiyond",
+  "workers_dev": false,
+  "preview_urls": false,
+  "main": "server/worker.js",
+  "compatibility_date": "2026-11-26",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "billiyond",
+      "database_id": "d92dead3-8ef0-41a8-8f9c-c25d7667cdff"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "RECEIPTS",
+      "id": "0ea5d17183044213b2bd09473be13263"
+    }
+  ]
+}

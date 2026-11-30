@@ -1,0 +1,61 @@
+# Billiyond
+
+Billiyond is a personal money tracker for wallets, transactions, savings goals, investments, debts, and recurring bills. It uses Jakarta time for transaction dates, reporting periods, and billing.
+
+[Open Billiyond](https://billiyond.pages.dev)
+
+## Features
+
+- Track income, spending, and transfers across wallets in their original currencies.
+- Attach a photo or PDF receipt to a transaction.
+- Follow savings goals, debt repayments, investments, and upcoming bills.
+- Filter reports by date, wallet, and category, then export them to Excel.
+- Open the same ledger across devices with a six-digit PIN.
+
+## Run locally
+
+Use Node.js 24 or newer.
+
+```sh
+npm ci
+npm run dev
+```
+
+Vite prints the local address, usually [http://127.0.0.1:4173](http://127.0.0.1:4173). The demo uses sample data in memory. Changes reset when the server stops.
+
+To use a persistent local ledger, set `BILLIYOND_PIN` to a six-digit PIN and `SESSION_KEY` to a random string of at least 32 characters in your shell environment before running `npm run dev`. SQLite and receipt files are stored in `.billiyond/`. Existing installations can still use the legacy `MOONY_PIN` variable and `.moony/` directory.
+
+```sh
+npm test       # Ledger and Worker API tests
+npm run build  # Build the frontend into dist/
+```
+
+## Project layout
+
+- `public/` contains the React UI, shadcn/ui components, and shared ledger logic.
+- `server/` contains the Cloudflare Worker, exchange-rate logic, and Excel export.
+- `migrations/` contains the Cloudflare D1 schema.
+- `cloudflare-pages/` contains the Pages entry point. It forwards requests to the Worker through a service binding.
+
+## Deploy on Cloudflare
+
+The existing deployment serves [billiyond.pages.dev](https://billiyond.pages.dev). The Worker serves the app and API, stores the ledger in D1, and stores receipts in KV. From the repo root, `npm run deploy` builds and uploads the Worker. Redeploy the Pages project when its entry point or binding config changes.
+
+### Set up a separate deployment
+
+1. Sign in with `npx wrangler login`. Create a D1 database and a KV namespace with `npx wrangler d1 create billiyond` and `npx wrangler kv namespace create billiyond-receipts`.
+2. Replace the database and namespace IDs in [wrangler.jsonc](wrangler.jsonc) with your own. Run `npx wrangler d1 migrations apply billiyond --remote`.
+3. Put `BILLIYOND_PIN` and `SESSION_KEY` in an ignored `.dev.vars.production` file using the same requirements as local development. Optionally add `COINGECKO_KEY` for live Bitcoin pricing. Run `npm run deploy -- --secrets-file .dev.vars.production` to upload these as Worker secrets.
+4. Create a Pages project with `main` as its production branch. Set its name in [cloudflare-pages/wrangler.jsonc](cloudflare-pages/wrangler.jsonc), then run the commands below. For a separate project in the same account, choose distinct resource names and update the Worker name and the Pages service binding together.
+
+```sh
+cd cloudflare-pages
+npx wrangler pages project create YOUR_PAGES_PROJECT --production-branch main
+npx wrangler pages deploy public --project-name YOUR_PAGES_PROJECT --branch main
+```
+
+The first deployment starts with an empty ledger and built-in categories. PINs, session keys, and API keys belong in environment variables or Worker secrets. [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+
+For automatic deployments, connect the GitHub repo to the existing Worker in **Settings → Builds**. Use `main` as the production branch, the repository root, `npm test && npm run build` as the build command, and `npx wrangler deploy` as the deploy command. [Cloudflare Workers Git integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/)
+
+See the [product requirements](PRD.md) for ledger rules and acceptance scenarios.
