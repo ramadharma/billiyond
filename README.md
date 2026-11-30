@@ -56,6 +56,6 @@ npx wrangler pages deploy public --project-name YOUR_PAGES_PROJECT --branch main
 
 The first deployment starts with an empty ledger and built-in categories. PINs, session keys, and API keys belong in environment variables or Worker secrets. [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
 
-For automatic deployments, connect the GitHub repo to the existing Worker in **Settings → Builds**. Use `main` as the production branch, the repository root, `npm test && npm run build` as the build command, and `npx wrangler deploy` as the deploy command. [Cloudflare Workers Git integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/)
+Pushes to `main` in [ramadharma/billiyond](https://github.com/ramadharma/billiyond) trigger a production deploy through Cloudflare Workers Builds. Cloudflare runs `npm test && npm run build` from the repository root before `npx wrangler deploy`. The Pages entry point serves the updated Worker at the same URL. Preview builds are disabled. [Cloudflare Workers Git integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/)
 
 See the [product requirements](PRD.md) for ledger rules and acceptance scenarios.
