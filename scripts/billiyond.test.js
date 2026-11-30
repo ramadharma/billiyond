@@ -90,8 +90,9 @@ test('Shortcuts can list choices and record income, expenses, and transfers with
   const transfer = { type: 'Transfer', name: 'Move cash', wallet: wallets[0], amount: 50000 };
   assert.equal((await request({ ...transfer, to: wallets[0] })).status, 400);
   assert.equal((await request({ ...transfer, to: wallets[1] })).status, 201);
+  assert.equal((await request({ ...transfer, to: wallets[1], fee: -1 })).status, 400);
   assert.equal((await request({ ...transfer, to: wallets[2] })).status, 400);
-  assert.equal((await request({ ...transfer, to: wallets[2], received: 3.25 })).status, 201);
+  assert.equal((await request({ ...transfer, to: wallets[2], received: 3.25, fee: 2500 })).status, 201);
 
   const saved = (await (await send('book', undefined, await unlock())).json()).book.transactions;
   assert.deepEqual(saved.slice(0, 2).map(({ name, type, wallet, date }) => ({ name, type, wallet, date })), [
@@ -102,6 +103,7 @@ test('Shortcuts can list choices and record income, expenses, and transfers with
     { type: 'transfer', to: 'pocket', amount: 50000, received: 50000 },
     { type: 'transfer', to: 'dollars', amount: 50000, received: 325 }
   ]);
+  assert.deepEqual(saved.slice(2).map(transaction => transaction.fee), [0, 2500]);
 });
 
 test('editing a transfer replaces both native amounts and leaves cash flow unchanged apart from fees', async () => {

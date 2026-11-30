@@ -236,7 +236,7 @@ async function shortcutTransaction(req, db, key) {
     });
   }
   if (req.method !== 'POST') return fail('Use GET or POST.', 405);
-  const { type: choice, name, wallet, category, amount, to, received } = (await (await limitedBody(req, 4096)).json()) || {};
+  const { type: choice, name, wallet, category, amount, to, received, fee } = (await (await limitedBody(req, 4096)).json()) || {};
   const type = typeof choice === 'string' ? choice.toLowerCase() : '';
   requireRule(['expense', 'income', 'transfer'].includes(type), 'Choose expense, income, or transfer.');
   const id = crypto.randomUUID();
@@ -250,6 +250,7 @@ async function shortcutTransaction(req, db, key) {
       const destination = find(book.wallets, wallets.get(to));
       requireRule(destination && destination.id !== source.id, 'Choose a different destination wallet.');
       values.to = destination.id;
+      if (fee != null && fee !== '') values.fee = shortcutAmount(fee);
       if (source.currency !== destination.currency) values.received = shortcutAmount(received);
     } else {
       values.category = shortcutCategories(book, type).get(category);

@@ -50,8 +50,10 @@ def ask(prompt, input_type='Text'):
 
 def start_if(value, equals):
     group = str(uuid4()).upper()
+    # Dictionary lookups and list selections can have an unspecified output type.
+    comparison_text = action('gettext', WFTextActionText=text(value))
     action('conditional', GroupingIdentifier=group, WFControlFlowMode=0, WFCondition=4,
-           WFInput={'Type': 'Variable', 'Variable': attachment(value)},
+           WFInput={'Type': 'Variable', 'Variable': attachment(comparison_text)},
            WFConditionalActionString=equals)
     return group
 
@@ -65,7 +67,7 @@ def end_if(group):
 def save(fields, **extra):
     data = {**fields, **extra}
     return action('downloadurl', WFURL=endpoint, WFHTTPMethod='POST', WFHTTPHeaders=headers,
-                  WFHTTPBodyType='JSON', WFJSONValues=dictionary(data, numbers=('amount', 'received')))
+                  WFHTTPBodyType='JSON', WFJSONValues=dictionary(data, numbers=('amount', 'received', 'fee')))
 
 key = action('gettext', WFTextActionText='GANTI_DENGAN_ACCESS_KEY_BILLIYOND')
 headers = dictionary({'Authorization': text('Bearer ', key)})
@@ -73,7 +75,7 @@ options = action('downloadurl', WFURL=endpoint + '?version=2', WFHTTPMethod='GET
 kind = choose(options, 'types', '📒 Jenis transaksi')
 wallet = choose(options, 'wallets', '👛 Pilih wallet')
 amount = ask('💵 Nominal dalam mata uang wallet', 'Number')
-transfer = start_if(kind, 'Transfer')
+transfer = start_if(kind, text('Transfer'))
 destination = choose(options, 'wallets', '➡️ Wallet tujuan')
 currencies = value_in(options, 'walletCurrencies')
 source_currency = value_in(currencies, text(wallet))
@@ -83,9 +85,12 @@ action('number', WFNumberActionNumber='0')
 otherwise(same_currency)
 ask(text('💱 Nominal yang diterima dalam ', destination_currency), 'Number')
 received = end_if(same_currency)
+fee = action('ask', WFAskActionPrompt='💸 Biaya transfer (opsional, 0 jika gratis)', WFInputType='Number',
+             WFAskActionDefaultAnswerNumber=0, WFAskActionAllowsDecimalNumbers=True,
+             WFAskActionAllowsNegativeNumbers=False)
 transfer_name = ask('✏️ Nama transfer')
 save({'type': text(kind), 'wallet': text(wallet), 'amount': text(amount), 'name': text(transfer_name)},
-     to=text(destination), received=text(received))
+     to=text(destination), received=text(received), fee=text(fee))
 otherwise(transfer)
 category = choose(options, text(kind), '🏷️ Pilih kategori')
 name = ask('✏️ Nama transaksi')
@@ -95,7 +100,7 @@ result = end_if(transfer)
 action('notification', WFNotificationActionTitle='✅ Billiyond',
        WFNotificationActionBody=text(value_in(result, 'message')), WFNotificationActionSound=False)
 shortcut = {
-    'WFWorkflowName': 'Catat Transaksi Billiyond v2',
+    'WFWorkflowName': 'Catat Transaksi Billiyond v2.1',
     'WFWorkflowClientVersion': '3036.0.4',
     'WFWorkflowMinimumClientVersion': 900,
     'WFWorkflowMinimumClientVersionString': '900',
