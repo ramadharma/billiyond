@@ -18,7 +18,7 @@ export function demoBook() {
   ].map(([id, name, provider, kind, desired]) => ({ id, name, provider, kind, opening: 0, date: start, currency: 'IDR', currencyLocked: true, desired }));
   const records = [
     [1, 'Opening month salary', 'income', 6_250_000, 'salary', 'bca'],
-    [2, 'Apartment rent', 'expense', 1_250_000, 'housing', 'bca'],
+    [2, 'Apartment rent', 'expense', 1_250_000, 'needs', 'bca'],
     [4, 'Weekly groceries', 'expense', 540_000, 'shopping', 'bca'],
     [6, 'Design retainer', 'income', 2_950_000, 'freelance', 'bca'],
     [7, 'Fuel and parking', 'expense', 335_000, 'transport', 'gopay'],
@@ -41,7 +41,7 @@ export function demoBook() {
   }));
   book.transactions.push(
     { id: 'prev-i', date: d(1, previous), name: 'Salary and studio work', type: 'income', amount: 12_900_000, wallet: 'bca', category: 'salary' },
-    { id: 'prev-e', date: d(2, previous), name: 'Household and living expenses', type: 'expense', amount: 5_925_000, wallet: 'bca', category: 'housing' }
+    { id: 'prev-e', date: d(2, previous), name: 'Household and living expenses', type: 'expense', amount: 5_925_000, wallet: 'bca', category: 'needs' }
   );
   book.goals = [
     { id: 'emergency-goal', name: 'Emergency fund', target: 20_000_000, wallet: 'jago', due: '' },

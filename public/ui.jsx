@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   BadgeCheck,
   Banknote,
+  Brain,
   BriefcaseBusiness,
   CalendarDays,
   Check,
@@ -27,6 +28,7 @@ import {
   LockKeyhole,
   Menu,
   Paperclip,
+  PawPrint,
   Pencil,
   PiggyBank,
   Plane,
@@ -123,6 +125,8 @@ const icons = {
   coffee: Coffee,
   briefcase: BriefcaseBusiness,
   bag: ShoppingBag,
+  brain: Brain,
+  paw: PawPrint,
   bolt: Zap,
   check: Check,
   attachment: Paperclip,
@@ -602,7 +606,7 @@ export function table(entries, book, { compact = false, editable = false } = {})
       <TableRow className="record-row" key={entry.id}>
         <TableCell className="cell-name">
           <div className="with-icon">
-            {symbol(glyph)}
+            {symbol(glyph, category?.tone)}
             <div className="title-stack">
               <Button
                 variant="ghost"

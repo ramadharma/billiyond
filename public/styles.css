@@ -40,6 +40,28 @@
   --orange: #8a4814;
   --red-bg: #fceef0;
   --red: #a32130;
+  --cyan-bg: #d6f8fc;
+  --cyan: #02646d;
+  --teal-bg: #dcf7f0;
+  --teal: #026758;
+  --slate-bg: #e9f2f8;
+  --slate: #455b6b;
+  --pink-bg: #fee9f4;
+  --pink: #8b3068;
+  --olive-bg: #ebf5d8;
+  --olive: #4e6101;
+  --amber-bg: #fcefd6;
+  --amber: #715301;
+  --indigo-bg: #ecefff;
+  --indigo: #454da3;
+  --plum-bg: #fbe9ff;
+  --plum: #763c84;
+  --coral-bg: #ffebea;
+  --coral: #933235;
+  --bronze-bg: #feece0;
+  --bronze: #623612;
+  --taupe-bg: #f6eeeb;
+  --taupe: #66534c;
   --radius: 10px;
   --radius-md: calc(var(--radius) - 2px);
   --radius-xl: calc(var(--radius) + 4px);
@@ -89,6 +111,28 @@
   --orange: #ffca99;
   --red-bg: #3b2027;
   --red: #ffb6be;
+  --cyan-bg: #013237;
+  --cyan: #81d8e1;
+  --teal-bg: #04332b;
+  --teal: #93d7c7;
+  --slate-bg: #222d35;
+  --slate: #b6cbd9;
+  --pink-bg: #461734;
+  --pink: #fea8d7;
+  --olive-bg: #263005;
+  --olive: #bdd18e;
+  --amber-bg: #392800;
+  --amber: #f9da9d;
+  --indigo-bg: #212652;
+  --indigo: #b8c3ff;
+  --plum-bg: #3b1d42;
+  --plum: #e6b1f2;
+  --coral-bg: #4a1919;
+  --coral: #ffafac;
+  --bronze-bg: #3d2514;
+  --bronze: #e9bd9f;
+  --taupe-bg: #332925;
+  --taupe: #d5c3bc;
   --shadow-xs: 0 1px 2px #0004;
   --shadow-sm: 0 1px 3px #0005;
   --shadow-lg: 0 12px 35px #0008;
@@ -240,6 +284,17 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
 .tone-purple { --tint: var(--purple-bg); --tone: var(--purple); }
 .tone-orange { --tint: var(--orange-bg); --tone: var(--orange); }
 .tone-red { --tint: var(--red-bg); --tone: var(--red); }
+.tone-cyan { --tint: var(--cyan-bg); --tone: var(--cyan); }
+.tone-teal { --tint: var(--teal-bg); --tone: var(--teal); }
+.tone-slate { --tint: var(--slate-bg); --tone: var(--slate); }
+.tone-pink { --tint: var(--pink-bg); --tone: var(--pink); }
+.tone-olive { --tint: var(--olive-bg); --tone: var(--olive); }
+.tone-amber { --tint: var(--amber-bg); --tone: var(--amber); }
+.tone-indigo { --tint: var(--indigo-bg); --tone: var(--indigo); }
+.tone-plum { --tint: var(--plum-bg); --tone: var(--plum); }
+.tone-coral { --tint: var(--coral-bg); --tone: var(--coral); }
+.tone-bronze { --tint: var(--bronze-bg); --tone: var(--bronze); }
+.tone-taupe { --tint: var(--taupe-bg); --tone: var(--taupe); }
 .dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
 .tile-icon { display: grid; flex: none; width: 32px; height: 32px; place-items: center; background: var(--tint, var(--muted)); color: var(--tone, var(--muted-foreground)); border-radius: var(--radius-md); }
 
@@ -259,10 +314,10 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
 .allocation { min-width: 0; }
 .allocation h3 { font-size: 13px; }
 .allocation-bar { display: flex; gap: 3px; margin: 9px 0 10px; height: 9px; }
-.allocation-bar span { min-width: 3px; border-radius: 999px; background: var(--segment); }
+.allocation-bar span { min-width: 3px; border-radius: 999px; background: var(--tone, var(--muted-foreground)); }
 .allocation-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; font-size: 12px; color: var(--muted-foreground); }
 .allocation-legend > div { display: flex; gap: 6px; align-items: center; }
-.allocation-legend .dot { color: var(--segment); }
+.allocation-legend .dot { color: var(--tone, var(--muted-foreground)); }
 .allocation-legend strong { margin-left: auto; color: var(--foreground); font-size: 11px; font-weight: 500; }
 .allocation-empty { margin-top: 6px; }
 .stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-bottom: 16px; }

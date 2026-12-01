@@ -515,6 +515,7 @@ function changeDialog(node, name, value, selector) {
 async function save(action, values) {
   const result = await api('book', { action, values });
   setBook(result.book);
+  return result.message;
 }
 function errorLine(node, message) {
   const target = node.querySelector('.form-error');
@@ -537,11 +538,14 @@ async function submitEdit(node) {
   const hadSubmitFocus = document.activeElement === submit;
   node.querySelector('.form-error').hidden = true;
   submit.disabled = true;
-  submit.textContent = 'Saving…';
+  submit.textContent = action === 'book.reset' ? 'Resetting…' : 'Saving…';
   pending = true;
   try {
-    await save(action, values);
-    let message = 'Saved';
+    let message = (await save(action, values)) || 'Saved';
+    if (action === 'book.reset') {
+      Object.assign(s.tx, { category: '', wallet: '' });
+      Object.assign(s.filters, { category: '', wallet: '' });
+    }
     if (action === 'transaction.save' && receipt) {
       if (receipt.size > 5 * 1024 * 1024) message = 'Transaction saved. The receipt exceeds the 5 MB limit.';
       else {

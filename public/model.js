@@ -70,9 +70,23 @@ export const convert = (amount, from, to, rate) => Number(rounded(BigInt(amount)
 
 const systemCategories = ['fees', 'other-income', 'investment-income'];
 const categories = [
-  ['salary', 'Salary', 'income', 'green', 'briefcase'], ['freelance', 'Freelance', 'income', 'purple', 'briefcase'], ['investment-income', 'Investment income', 'income', 'green', 'investments'], ['other-income', 'Other income', 'income', 'neutral', 'income'],
-  ['food', 'Food & drink', 'expense', 'orange', 'coffee'], ['shopping', 'Shopping', 'expense', 'blue', 'bag'], ['transport', 'Transport', 'expense', 'blue', 'card'], ['housing', 'Housing', 'expense', 'purple', 'bank'], ['bills', 'Bills & utilities', 'expense', 'purple', 'bolt'], ['subscriptions', 'Subscriptions', 'expense', 'purple', 'subscriptions'], ['fees', 'Fees', 'expense', 'neutral', 'reports'], ['other-expense', 'Other expense', 'expense', 'neutral', 'expense']
+  ['salary', 'Salary', 'income', 'green', 'briefcase'],
+  ['freelance', 'Freelance', 'income', 'purple', 'briefcase'],
+  ['microstock', 'Microstock', 'income', 'cyan', 'cash'],
+  ['investment-income', 'Investment Income', 'income', 'teal', 'investments'],
+  ['other-income', 'Others Income', 'income', 'slate', 'income'],
+  ['food', 'Food & Drink', 'expense', 'orange', 'coffee'],
+  ['shopping', 'Shopping', 'expense', 'pink', 'bag'],
+  ['transport', 'Transport', 'expense', 'blue', 'card'],
+  ['needs', 'Needs', 'expense', 'olive', 'bag'],
+  ['bills', 'Bills & Utilities', 'expense', 'amber', 'bolt'],
+  ['subscriptions', 'Subscriptions', 'expense', 'indigo', 'subscriptions'],
+  ['brain-investment', 'Brain Investment', 'expense', 'plum', 'brain'],
+  ['cat-needs', 'Cat Needs', 'expense', 'coral', 'paw'],
+  ['fees', 'Fees', 'expense', 'bronze', 'reports'],
+  ['other-expense', 'Others Expenses', 'expense', 'taupe', 'expense']
 ].map(([id, name, type, tone, icon]) => ({ id, name, type, tone, icon }));
+export const categoryTones = ['neutral', ...new Set(categories.map(category => category.tone))];
 export const emptyBook = () => ({ wallets: [], categories: structuredClone(categories), transactions: [], debts: [], goals: [], assets: [], projects: [], subscriptions: [], prices: {}, settings: { currency: 'IDR' } });
 export const find = (list, id) => list.find(item => item.id === id);
 export const active = list => list.filter(item => !item.archived && !item.closed && !item.ended);
@@ -329,7 +343,10 @@ export function mutate(book, action, values) {
   if (entity === 'category' && operation === 'save') {
     const type = option(values.type, ['income', 'expense']);
     requireRule(!old || old.type === type || (!systemCategories.includes(id) && !old.used && !entries().some(entry => entry.category === id) && !book.subscriptions.some(subscription => subscription.category === id)), 'Keep the type used by existing records.');
-    replace(list, { ...old, id, name: name(values.name), type, tone: option(values.tone || 'neutral', ['neutral', 'green', 'orange', 'blue', 'purple']) });
+    const tone = option(values.tone || 'neutral', categoryTones);
+    const category = { ...old, id, name: name(values.name), type, tone };
+    if (old && old.tone !== tone) category.customTone = true;
+    replace(list, category);
     return;
   }
   if (entity === 'transaction' && operation === 'save') {

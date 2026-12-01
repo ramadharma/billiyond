@@ -82,6 +82,16 @@ export function recordsOf(book) {
 }
 const recordKey = record => record.section + ':' + record.id;
 const defaultCategories = new Set(emptyBook().categories.map(c => c.id));
+const previousCategoryNames = {
+  food: 'Food & drink', bills: 'Bills & utilities', 'investment-income': 'Investment income',
+  'other-income': 'Other income', 'other-expense': 'Other expense'
+};
+const previousCategoryTones = {
+  microstock: 'blue', 'investment-income': 'green', 'other-income': 'neutral', shopping: 'blue',
+  needs: 'purple', bills: 'purple', subscriptions: 'purple', 'brain-investment': 'purple',
+  'cat-needs': 'orange', fees: 'neutral', 'other-expense': 'neutral'
+};
+const retiredHousing = { id: 'housing', name: 'Housing', type: 'expense', tone: 'purple', icon: 'bank', archived: true };
 
 async function readBook(db) {
   const [revision, records] = await db.batch([
@@ -94,16 +104,40 @@ async function readBook(db) {
     const target = book[section];
     if (section === 'categories') {
       const index = target.findIndex(record => record.id === id);
-      if (index === -1 && item) target.push(item);
-      else if (!item && index !== -1) target.splice(index, 1);
-      else if (index !== -1) target[index] = item;
+      if (index === -1 && item) {
+        if (id === retiredHousing.id && item.name === retiredHousing.name) item.archived ??= true;
+        target.push(item);
+      } else if (!item && index !== -1) target.splice(index, 1);
+      else if (index !== -1) {
+        if (item.name === previousCategoryNames[id]) item.name = target[index].name;
+        if (!item.customTone && item.tone === previousCategoryTones[id]) item.tone = target[index].tone;
+        target[index] = item;
+      }
     } else if (Array.isArray(target)) {
       target.push(item);
     } else {
       target[id] = item;
     }
   }
+  if (!find(book.categories, retiredHousing.id) && (
+    book.transactions.some(t => t.category === retiredHousing.id) ||
+    book.subscriptions.some(s => s.category === retiredHousing.id || s.payments.some(p => p.category === retiredHousing.id))
+  )) book.categories.push({ ...retiredHousing });
   return { version: revision.results[0].version, book };
+}
+
+async function resetBook(db, receipts) {
+  const [files] = await db.batch([
+    db.prepare("SELECT json_extract(data, '$.receipt.key') AS key FROM records WHERE section = 'transactions' AND json_extract(data, '$.receipt.key') IS NOT NULL"),
+    db.prepare("DELETE FROM records WHERE section <> 'settings'"),
+    db.prepare('UPDATE book SET version = version + 1 WHERE id = 1')
+  ]);
+  const deletions = await Promise.allSettled(files.results.map(async ({ key }) => receipts.delete(key)));
+  const { book } = await readBook(db);
+  const message = deletions.some(result => result.status === 'rejected')
+    ? 'Data reset. Some receipt files could not be deleted.'
+    : 'Data reset';
+  return json({ book, message });
 }
 
 async function updateBook(db, apply) {
@@ -289,6 +323,7 @@ async function handle(req, env) {
   if (path === '/api/book' && method === 'POST') {
     const { action, values } = await (await limitedBody(req, 16_384)).json();
     requireRule(typeof action === 'string' && values && typeof values === 'object', 'Enter valid record data.');
+    if (action === 'book.reset') return resetBook(db, env.RECEIPTS);
     const { book, result } = await updateBook(db, current => {
       const previous = action === 'transaction.delete' ? find(current.transactions, values.id)?.receipt : null;
       mutate(current, action, values);

@@ -209,9 +209,12 @@ function billRow(bill, book, onDashboard = false) {
 
 function spendingAllocation(categories, currency, partial) {
   const known = categories.filter((item) => item.total > 0);
-  const segments = known.slice(0, 4).map((item) => [item.category.name, item.total]);
+  const segments = known.slice(0, 4);
   if (known.length > 4) {
-    segments.splice(3, 1, ['Other categories', known.slice(3).reduce((sum, item) => sum + item.total, 0)]);
+    segments.splice(3, 1, {
+      category: { name: 'Other categories', tone: 'neutral' },
+      total: known.slice(3).reduce((sum, item) => sum + item.total, 0)
+    });
   }
   if (!segments.length) {
     return (
@@ -223,26 +226,26 @@ function spendingAllocation(categories, currency, partial) {
       </div>
     );
   }
-  const total = segments.reduce((sum, [, amount]) => sum + amount, 0);
-  const color = (i) => `var(--chart-${i + 1})`;
+  const total = segments.reduce((sum, item) => sum + item.total, 0);
   return (
     <div className="allocation">
       <h3>Spending by category {partial ? badge('Partial', 'blue') : ''}</h3>
       <div className="allocation-bar" aria-hidden="true">
-        {segments.map(([label, amount], i) => (
+        {segments.map(({ category, total: amount }) => (
           <span
-            key={label}
-            style={{ '--segment': color(i), flex: (amount / total) * 100 }}
-            title={label + ' · ' + money(amount, currency)}
+            key={category.id || 'other-categories'}
+            className={`tone-${category.tone}`}
+            style={{ flex: (amount / total) * 100 }}
+            title={category.name + ' · ' + money(amount, currency)}
           ></span>
         ))}
       </div>
       <div className="allocation-legend">
-        {segments.map(([label, amount], i) => (
-          <div key={label} style={{ '--segment': color(i) }}>
+        {segments.map(({ category, total: amount }) => (
+          <div key={category.id || 'other-categories'} className={`tone-${category.tone}`}>
             <i className="dot" aria-hidden="true"></i>
-            <span className="truncate" title={label}>
-              {label}
+            <span className="truncate" title={category.name}>
+              {category.name}
             </span>
             <strong>{displayMoney(amount, currency, true)}</strong>
           </div>
@@ -989,7 +992,7 @@ export function reports(s) {
                 ? cardList(
                     data.categories.map((item) =>
                       listRow(
-                        nameWith(item.category.name, '', item.category.icon || 'bag'),
+                        nameWith(item.category.name, '', item.category.icon || 'bag', item.category.tone),
                         showTotal(item, currency)
                       )
                     ),
@@ -1074,6 +1077,10 @@ export function settings(s) {
             listRow(
               nameWith('Session', 'End access on this device.', 'lock'),
               btn('Lock Billiyond', 'lock', { glyph: 'lock' })
+            ),
+            listRow(
+              nameWith('Ledger data', 'Clear your ledger and restore default categories.', 'wallet'),
+              btn('Reset data', 'book-reset', { classes: 'danger' })
             )
           ]),
           { glyph: 'settings' }

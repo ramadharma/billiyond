@@ -56,6 +56,53 @@ test('PIN checks direct API access, rate limits invalid PINs, rotates and locks 
   assert.equal((await send('unlock', { pin: wrong })).status, 429);
 });
 
+test('reset clears ledger records and receipts, restores defaults, and preserves preferences and session', async () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  book.settings.currency = 'USD';
+  book.categories.find(item => item.id === 'food').name = 'Food & drink';
+  book.categories.find(item => item.id === 'other-income').name = 'My other income';
+  book.categories.find(item => item.id === 'shopping').tone = 'blue';
+  book.categories.push({ id: 'custom', name: 'Custom category', type: 'expense' });
+  book.transactions.push({ id: 'old-rent', wallet: 'bca', type: 'expense', category: 'housing', date: day, amount: 10000, receipt: { key: 'old-file' } });
+  const { send, unlock, env, uploads } = await fixture(book);
+  uploads.set('old-file', new ArrayBuffer(1));
+  const reset = { action: 'book.reset', values: {} };
+  assert.equal((await send('book', reset)).status, 401);
+  const session = await unlock();
+  const before = (await (await send('book', undefined, session)).json()).book;
+  assert.equal(before.categories.find(item => item.id === 'food').name, 'Food & Drink');
+  assert.equal(before.categories.find(item => item.id === 'other-income').name, 'My other income');
+  assert.equal(before.categories.find(item => item.id === 'shopping').tone, 'pink');
+  assert.equal(before.categories.find(item => item.id === 'housing').archived, true);
+  assert.equal((await send('book', { action: 'category.save', values: {
+    id: 'shopping', name: 'Shopping', type: 'expense', tone: 'blue'
+  } }, session)).status, 200);
+  const edited = (await (await send('book', undefined, session)).json()).book;
+  assert.equal(edited.categories.find(item => item.id === 'shopping').tone, 'blue');
+  assert.equal((await send('book', { action: 'category.delete', values: { id: 'transport' } }, session)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + '/api/book', {
+    method: 'POST', headers: { Cookie: session, Origin: 'https://unrelated.example' }, body: JSON.stringify(reset)
+  }), env)).status, 403);
+  assert.equal(uploads.has('old-file'), true);
+
+  const res = await send('book', reset, session);
+  assert.equal(res.status, 200);
+  const { book: after, message } = await res.json();
+  assert.equal(message, 'Data reset');
+  assert.deepEqual(after, { ...emptyBook(), settings: { currency: 'USD' } });
+  assert.deepEqual(after.categories.filter(item => item.type === 'income').map(item => item.name), [
+    'Salary', 'Freelance', 'Microstock', 'Investment Income', 'Others Income'
+  ]);
+  assert.deepEqual(after.categories.filter(item => item.type === 'expense').map(item => item.name), [
+    'Food & Drink', 'Shopping', 'Transport', 'Needs', 'Bills & Utilities', 'Subscriptions',
+    'Brain Investment', 'Cat Needs', 'Fees', 'Others Expenses'
+  ]);
+  assert.equal(new Set(after.categories.map(item => item.tone)).size, after.categories.length);
+  assert.equal(uploads.size, 0);
+  assert.deepEqual((await (await send('book', undefined, session)).json()).book, after);
+});
+
 test('Shortcuts can list choices and record income, expenses, and transfers without a browser session', async () => {
   const book = emptyBook();
   wallet(book, 'bca');

@@ -7,6 +7,7 @@ import {
   active,
   assetKey,
   balance,
+  categoryTones,
   currencies,
   debtSummary,
   find,
@@ -443,7 +444,7 @@ export function form(action, id, v, s, due, ref, changeSelectField) {
           select(
             'Color',
             'tone',
-            ['neutral', 'orange', 'green', 'blue', 'purple'].map((color) => [color, titleCase(color)]),
+            categoryTones.map((color) => [color, titleCase(color)]),
             v.tone
           )
         )}
@@ -736,7 +737,7 @@ export function details(action, id, s) {
             ['Amount received', m(item.received, to.currency)],
             ['Transfer fee', m(item.fee || 0)]
           ]
-        : [['Category', category?.name || '–']]),
+        : [['Category', category ? badge(category.name, category.tone, false, 'outline') : '–']]),
       ...(item.notes ? [['Notes', notesText(item.notes)]] : [])
     ]);
     return skel(
@@ -949,6 +950,11 @@ const linkToBills = () => link('View billing history', 'subscriptions', '');
 
 export function confirmation(action, id, due, ref, s) {
   const map = {
+    'book-reset': [
+      'Reset data?',
+      'This permanently deletes wallets, transactions, receipts, goals, investments, debts, and subscriptions. Default categories are restored and custom categories are deleted.',
+      'book.reset'
+    ],
     'transaction-delete': [
       'Delete transaction?',
       'The transaction will be removed and wallet balances will be recalculated.',
