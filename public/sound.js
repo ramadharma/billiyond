@@ -2,7 +2,6 @@
 const key = 'billiyond-sound';
 let context;
 let lastTick = 0;
-let lastPress = 0;
 let pressed = false;
 
 export const soundOn = () => localStorage.getItem(key) !== 'off';
@@ -42,17 +41,51 @@ export function tap(audio, start, { pitch = 1, level = 1, length = 1 } = {}) {
   voice(noise, 0.07, 0.014);
 }
 
-export function thock({ delay = 0, ...options } = {}) {
-  if (!soundOn() || !window.AudioContext) return;
+// Three small coins landing on a soft tap. Metal rings at uneven steps, so the partials are not a chord.
+export function coins(audio, start) {
+  tap(audio, start, { pitch: 0.85, level: 0.8 });
+  const output = audio.createBiquadFilter();
+  output.type = 'lowpass';
+  output.frequency.value = 5200;
+  output.connect(audio.destination);
+  for (const [delay, pitch, level] of [
+    [0.012, 1750, 0.8],
+    [0.085, 2150, 1],
+    [0.15, 1950, 0.5]
+  ])
+    for (const [ratio, peak, seconds] of [
+      [1, 0.045, 0.2],
+      [1.52, 0.028, 0.14],
+      [2.41, 0.012, 0.08]
+    ]) {
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      const at = start + delay;
+      tone.frequency.value = pitch * ratio;
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(peak * level, at + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+      tone.connect(gain).connect(output);
+      tone.start(at);
+      tone.stop(at + seconds + 0.01);
+    }
+}
+
+function ready() {
+  if (!soundOn() || !window.AudioContext) return false;
   if (!context) {
     // Mix with music that is already playing, and stay quiet when an iPhone is on silent.
     if (navigator.audioSession) navigator.audioSession.type = 'ambient';
     context = new AudioContext({ latencyHint: 'interactive' });
   }
   if (context.state !== 'running') context.resume().catch(() => {});
+  return true;
+}
+export function thock(options = {}) {
+  if (!ready()) return;
   // A small change each time keeps repeated taps from sounding mechanical.
   const pitch = (options.pitch || 1) * (0.97 + Math.random() * 0.06);
-  tap(context, context.currentTime + delay, { ...options, pitch });
+  tap(context, context.currentTime, { ...options, pitch });
 }
 
 // A fast wheel passes up to 90 pegs a second. Skipping most of them keeps it soft.
@@ -62,22 +95,19 @@ export function wheelTick() {
   lastTick = now;
   thock({ pitch: 1.35, level: 0.4, length: 0.6 });
 }
-// Money in rises, money out falls, and anything else is one deeper tap.
-export function savedSound(direction) {
-  // Leave a gap after the tap on Save, which can be only a few milliseconds earlier.
-  const delay = Math.max(0, 140 - (performance.now() - lastPress)) / 1000;
-  if (!direction) return thock({ delay, pitch: 0.85, length: 1.3 });
-  thock({ delay, pitch: direction > 0 ? 1 : 1.2, level: 0.9 });
-  thock({ delay: delay + 0.11, pitch: direction > 0 ? 1.5 : 0.8, length: 1.5 });
-}
 export const wheelStop = () => thock({ pitch: 0.8, level: 1.3, length: 1.6 });
 
 const pressable =
   'button, a[href], [role="switch"], [role="option"], input:is([type="radio"], [type="checkbox"], [type="file"]), .record-row:has(.row-link)';
+const coinButton = '[data-sound="coins"]';
 function press(event) {
   const control = event.target.closest?.(pressable);
   if (!control || control.matches(':disabled, [aria-disabled="true"], [data-disabled]')) return false;
-  lastPress = performance.now();
+  if (control.matches(coinButton) && control.form.matches(':valid')) {
+    // The form is sent on release, so a press that slides away stays silent.
+    if (event.type === 'click' && ready()) coins(context, context.currentTime);
+    return event.type === 'click';
+  }
   const checked = control.role === 'switch' && control.ariaChecked;
   thock({ pitch: checked ? (checked === 'true' ? 0.9 : 1.15) : 1 });
   return true;
