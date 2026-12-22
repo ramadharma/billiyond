@@ -27,6 +27,7 @@ import {
   cardList,
   categoryItems,
   collection,
+  dateTag,
   dateText,
   DatePicker,
   displayMoney,
@@ -781,7 +782,7 @@ export function details(action, id, s) {
             ['Transfer fee', m(item.fee || 0)]
           ]
         : [['Category', category ? badge(category.name, category.tone, false, 'outline') : '–']]),
-      ...(item.budget ? [['Date budget', 'Included']] : []),
+      ...(item.budget ? [['Date budget', dateTag('Included')]] : []),
       ...(item.notes ? [['Notes', notesText(item.notes)]] : [])
     ]);
     return skel(

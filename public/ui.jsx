@@ -587,7 +587,14 @@ export const paginator = (count, page, size) =>
 export const transactionLink = (entry) =>
   entry.locked ? [entry.group + '-details', entry.source] : ['transaction-details', entry.id];
 
-export function table(entries, book, { compact = false, editable = false } = {}) {
+export const dateTag = (text = 'Date') => (
+  <Badge variant="secondary" className="badge tone-pink date-tag" title="In Date budget">
+    {icon('heart', 11)}
+    {text}
+  </Badge>
+);
+
+export function table(entries, book, { compact = false, editable = false, tagged = true } = {}) {
   if (!entries.length)
     return empty(
       'No transactions',
@@ -612,7 +619,9 @@ export function table(entries, book, { compact = false, editable = false } = {})
     const categoryName = category?.name || typeNames[entry.type];
     const tone = category?.tone || (transfer ? 'blue' : 'neutral');
     const glyph = category?.icon || (transfer ? 'transactions' : positive ? 'income' : 'expense');
-    const date = dateText(entry.date, compact ? { day: 'numeric', month: 'short' } : undefined);
+    const shortDate = { day: 'numeric', month: 'short' };
+    const date = dateText(entry.date, compact ? shortDate : undefined);
+    const thisYear = entry.date.slice(0, 4) === today().slice(0, 4);
     const walletName = wallet.name + (destination ? ' → ' + destination.name : '');
     const amount = sign + money(entry.amount, wallet.currency);
     return (
@@ -630,9 +639,10 @@ export function table(entries, book, { compact = false, editable = false } = {})
                 aria-haspopup="dialog"
               >
                 <span className="table-title">{entry.name}</span>
+                {tagged && entry.budget && <> {dateTag()}</>}
               </Button>
               <span className="row-meta">
-                {date} · {categoryName}
+                {thisYear ? dateText(entry.date, shortDate) : date} · {categoryName}
               </span>
               {!compact && <span className="row-wallet">{walletName}</span>}
             </div>

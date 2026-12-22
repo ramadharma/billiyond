@@ -269,7 +269,7 @@ export function budget(s) {
         {collection(
           'Budget transactions',
           entries.length
-            ? table(entries, s.book)
+            ? table(entries, s.book, { tagged: false })
             : empty('No budget transactions', 'Turn on Date budget when you add an expense.', 'transactions'),
           { glyph: 'transactions' }
         )}

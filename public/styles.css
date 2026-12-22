@@ -300,6 +300,8 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
 .heading-icon svg { color: var(--muted-foreground); }
 .badge { display: inline-flex; align-items: center; gap: 5px; width: fit-content; max-width: 100%; min-height: 22px; padding: 1px 7px; background: var(--tint, var(--secondary)); color: var(--tone, var(--muted-foreground)); border: 1px solid transparent; border-radius: 6px; font-size: 11px; font-weight: 500; line-height: 17px; white-space: nowrap; }
 .badge[data-variant="outline"] { background: var(--tint, transparent); border-color: color-mix(in srgb, currentColor 16%, transparent); }
+.date-tag svg { flex: none; fill: currentColor; }
+.table .date-tag { min-height: 18px; padding: 0 5px; gap: 3px; line-height: 16px; vertical-align: middle; }
 .badge[data-variant="outline"].tone-neutral { border-color: var(--border); }
 .tone-blue { --tint: var(--blue-bg); --tone: var(--blue); }
 .tone-green { --tint: var(--green-bg); --tone: var(--green); }
@@ -513,6 +515,7 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
 .table .tile-icon { width: 28px; height: 28px; }
 .table .tile-icon svg { width: 15px; height: 15px; }
 .table .row-link { display: block; max-width: 100%; height: auto; padding: 0; border: 0; background: transparent; text-align: start; white-space: normal; font-weight: 500; overflow-wrap: anywhere; }
+.table .title-stack { white-space: normal; }
 .table .record-row { cursor: pointer; }
 .table.table-editable th.cell-amount { padding-inline-end: calc(var(--card-inset) + 36px); }
 .table .row-edit { min-width: 28px; }
@@ -525,19 +528,19 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
 @container collection (width < 620px) {
   .table .cell-wallet { display: none; }
   .table .row-wallet { display: block; }
-  .table:not(.table-compact) .cell-amount { width: 27%; }
+  .table:not(.table-compact) .cell-amount { width: 34%; }
 }
-@container collection (width < 425px) {
+@container collection (width < 500px) {
   .table .cell-date, .table .cell-category { display: none; }
   .table .row-meta { display: block; }
-  .table .cell-amount, .table:not(.table-compact) .cell-amount { width: 42%; }
+  .table .cell-amount, .table:not(.table-compact) .cell-amount { width: 46%; }
   .table .with-icon { gap: 7px; }
 }
 @container collection (width < 340px) {
   .card-head { column-gap: 8px; }
   .card-head .btn { min-height: 36px; max-width: 100%; white-space: normal; }
-  .table-amount > svg { display: none; }
-  .table:not(.table-compact) th.cell-amount { padding-inline-end: var(--card-inset); }
+  .table-amount > svg, .table .row-edit { display: none; }
+  .table:not(.table-compact) th.cell-amount, .table.table-editable th.cell-amount { padding-inline-end: var(--card-inset); }
 }
 
 .controls, .table-toolbar, .toolbar-actions { display: flex; align-items: end; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -767,8 +770,10 @@ textarea { min-height: 78px; resize: vertical; }
   .search, .search input { min-height: 44px; }
   .tabbar { overflow: auto; }
   .tabbar button { min-height: 44px; }
-  .table .row-edit { inline-size: 44px; block-size: 44px; }
-  .table.table-editable th.cell-amount { padding-inline-end: calc(var(--card-inset) + 52px); }
+  .table .row-edit { inline-size: 44px; block-size: 44px; margin-inline: -8px -14px; }
+  @container collection (width >= 340px) {
+    .table.table-editable th.cell-amount { padding-inline-end: calc(var(--card-inset) + 30px); }
+  }
   .upcoming-bills .row-trailing [data-size="xs"] { position: relative; }
   .upcoming-bills .row-trailing [data-size="xs"]::before {
     content: "";
