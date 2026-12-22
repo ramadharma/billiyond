@@ -33,7 +33,7 @@ import { btn, Dropdown, icon, linkTo, pages, Panel } from './ui.jsx';
 import { currencies } from './model.js';
 import * as views from './views.jsx';
 import { confirmation, details, form, initialForm } from './forms.jsx';
-import { setSound, wheelStop } from './sound.js';
+import { moneySound, setSound, wheelStop } from './sound.js';
 
 const root = document.querySelector('#root');
 const pageRoot = createRoot(root);
@@ -368,18 +368,6 @@ function restoreDialogFocus(selector) {
   (trigger || root.querySelector('main'))?.focus({ preventScroll: true });
 }
 
-const movesMoney = new Set([
-  'transaction.save',
-  'wallet.save',
-  'debt.save',
-  'debt.pay',
-  'asset.save',
-  'asset.trade',
-  'project.save',
-  'project.deposit',
-  'project.payout',
-  'subscription.pay'
-]);
 function renderDialog(model, open, confirm, focusOnClose) {
   const Root = confirm ? AlertDialog : Sheet;
   const Content = confirm ? AlertDialogContent : SheetContent;
@@ -389,7 +377,7 @@ function renderDialog(model, open, confirm, focusOnClose) {
   const submit = model.action ? (
     <Button
       type="submit"
-      data-sound={movesMoney.has(model.action) ? 'coins' : undefined}
+      data-sound={moneySound(model.action, model.fields)}
       disabled={model.disabled}
       variant={model.destructive ? 'destructive' : 'default'}
       className={`btn submit ${model.destructive ? 'confirm-danger' : 'primary'}`}
