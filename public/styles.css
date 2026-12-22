@@ -345,11 +345,10 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
 .budget-today { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .budget-summary > .btn { min-width: 112px; }
 .budget-grid { align-items: stretch; }
-.spin-body { display: grid; justify-items: center; align-content: center; gap: 14px; padding: 20px var(--card-inset); }
-.spin-result { display: grid; align-content: start; min-height: 86px; text-align: center; }
+.spin-body { display: grid; justify-items: center; align-content: center; gap: 16px; padding: 24px var(--card-inset); }
+.spin-result { text-align: center; }
 .budget-grid > .card > .card-head { min-block-size: 57px; }
-.spin-result:only-child { align-content: center; }
-.wheel { position: relative; display: grid; place-items: center; width: min(100%, 320px); margin-block-start: 10px; }
+.wheel { position: relative; display: grid; place-items: center; width: min(100%, 320px); margin-block-start: 12px; }
 .wheel > svg:first-child { width: 100%; overflow: visible; }
 .wheel-rim { fill: var(--wheel-rim); stroke: var(--wheel-edge); stroke-width: .7; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .2)) drop-shadow(0 4px 4px rgb(0 0 0 / .1)); }
 .wheel-base { fill: var(--card); }
@@ -359,7 +358,7 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
 .wheel-done .wheel-segment:not(.wheel-winner) :is(path, circle) { fill-opacity: .2; }
 .wheel-done .wheel-segment:not(.wheel-winner) text { fill: color-mix(in srgb, var(--segment) 75%, var(--card)); }
 .wheel-peg { fill: var(--wheel-peg); }
-.wheel-pointer { position: absolute; inset-block-start: -9px; inset-inline-start: calc(50% - 14px); width: 28px; height: 36px; overflow: visible; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .35)); }
+.wheel-pointer { position: absolute; inset-block-start: -12px; inset-inline-start: calc(50% - 12px); width: 24px; height: 31px; overflow: visible; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .35)); }
 .wheel-pointer g { transform-origin: 14px 6px; }
 .wheel-pointer path { fill: #fff; stroke: rgb(0 0 0 / .16); stroke-width: 1; }
 .wheel .wheel-hub { position: absolute; display: grid; place-items: center; width: 27%; height: auto; min-height: 0; aspect-ratio: 1; padding: 0; border-radius: 50%; font-size: 16px; }

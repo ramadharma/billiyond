@@ -27,7 +27,7 @@ const point = (degrees, radius) => {
   const angle = ((degrees - 90) * Math.PI) / 180;
   return `${(Math.cos(angle) * radius).toFixed(2)} ${(Math.sin(angle) * radius).toFixed(2)}`;
 };
-const radius = 90;
+const radius = 95.5;
 const spinTime = 4000;
 // An odd count keeps the middle of each segment, where the wheel stops, clear of pegs.
 const pegsPerSegment = (count) => [15, 9, 5][count - 1] || (count < 7 ? 3 : 1);
@@ -94,12 +94,12 @@ function Wheel({ options, amount, turns, turning }) {
                   d={`M0 0L${point(index * size, radius)}A${radius} ${radius} 0 0 1 ${point((index + 1) * size, radius)}Z`}
                 />
               )}
-              <text transform={`rotate(${(index + 0.5) * size}) translate(0 -60)`}>{short(option)}</text>
+              <text transform={`rotate(${(index + 0.5) * size}) translate(0 -63)`}>{short(option)}</text>
             </g>
           ))}
           {Array.from({ length: Math.round(360 / pegGap) }, (_, index) => {
-            const [cx, cy] = point(index * pegGap, 95.5).split(' ');
-            return <circle key={index} className="wheel-peg" cx={cx} cy={cy} r="1.9" />;
+            const [cx, cy] = point(index * pegGap, 98.6).split(' ');
+            return <circle key={index} className="wheel-peg" cx={cx} cy={cy} r="1.2" />;
           })}
         </g>
         <circle r={radius} fill="url(#wheel-shade)" pointerEvents="none" />
@@ -126,8 +126,7 @@ function todayPanel(s) {
   const amount = s.spin ? s.spin.amount : now.spin;
   const left = now.spin - now.spent;
   let result;
-  if (spinning) result = <p className="muted">Spinning…</p>;
-  else if (now.spin != null)
+  if (now.spin != null && !spinning)
     result = (
       <>
         <p className="muted">Today’s limit</p>
@@ -140,7 +139,14 @@ function todayPanel(s) {
   else if (!now.available) result = <p className="muted">This week’s budget is used up. It resets on Monday.</p>;
   else if (!now.options.length)
     result = <p className="muted">The rest of this week’s budget is smaller than any wheel amount.</p>;
-  else result = <p className="muted">Spin before you go out. The result comes off this week’s budget.</p>;
+  else
+    result = (
+      <>
+        <p className="muted">Left this week</p>
+        <strong className="balance-value">{displayMoney(now.week.remaining, 'IDR')}</strong>
+        <p className="muted">{spinning ? 'Spinning…' : 'Spin for today’s limit'}</p>
+      </>
+    );
   return (
     <Panel className="collection">
       {cardHead(
