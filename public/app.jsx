@@ -23,12 +23,13 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Switch } from '@/components/ui/switch';
 import { Toaster } from '@/components/ui/sonner';
 import brandMarkUrl from './billiyond.svg?url';
 import './theme.css';
 import './styles.css';
 import { active, budgetDay, budgetOverage, daysInMonth, find, ledger, money, shiftMonth, today } from './model.js';
-import { badge, btn, Dropdown, icon, linkTo, pages, Panel } from './ui.jsx';
+import { btn, Dropdown, icon, linkTo, pages, Panel } from './ui.jsx';
 import { currencies } from './model.js';
 import * as views from './views.jsx';
 import { confirmation, details, form, initialForm } from './forms.jsx';
@@ -127,6 +128,7 @@ const logo = (size = 24) => (
 function render() {
   if (locked || !s.book) return;
   const [pageName] = pages[s.view];
+  const dark = document.documentElement.dataset.theme === 'dark';
   document.title = pageName + ' · Billiyond';
   drawPage(
     <div className="shell">
@@ -185,7 +187,14 @@ function render() {
             </Breadcrumb>
           </div>
           <div className="top-actions" inert={s.menu}>
-            {s.demo && badge('Demo', 'neutral', false, 'outline')}
+            <Switch
+              className="theme-switch"
+              aria-label="Dark mode"
+              checked={dark}
+              onCheckedChange={(on) => setFilter('theme', on ? 'dark' : 'light')}
+            >
+              {icon(dark ? 'moon' : 'sun', 12)}
+            </Switch>
             <Dropdown
               className="btn small currency-control"
               aria-label="Display currency"

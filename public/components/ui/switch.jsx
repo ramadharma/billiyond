@@ -6,6 +6,7 @@ import { Switch as SwitchPrimitive } from "radix-ui"
 
 function Switch({
   className,
+  children,
   ...props
 }) {
   return (
@@ -19,8 +20,10 @@ function Switch({
     >
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="pointer-events-none block size-5 rounded-full bg-background shadow-sm transition-transform motion-reduce:transition-none data-[state=checked]:translate-x-3.5 data-[state=unchecked]:translate-x-0"
-      />
+        className="pointer-events-none grid size-5 place-items-center text-foreground rounded-full bg-background shadow-sm transition-transform motion-reduce:transition-none data-[state=checked]:translate-x-3.5 data-[state=unchecked]:translate-x-0"
+      >
+        {children}
+      </SwitchPrimitive.Thumb>
     </SwitchPrimitive.Root>
   )
 }

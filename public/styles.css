@@ -197,6 +197,8 @@ body:has(.rail.open) .skip { visibility: hidden; }
 .nav-item[aria-current="page"] svg { color: var(--foreground); }
 .rail-footer { display: grid; gap: 2px; margin-top: auto; padding-top: 8px; }
 .topbar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: var(--topbar-height); padding: 0 28px; background: var(--background); border-bottom: 1px solid var(--border); }
+.theme-switch { position: relative; }
+.theme-switch::after { content: ""; position: absolute; inset: -11px -4px; }
 .crumb, .top-actions { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .crumb { color: var(--muted-foreground); font-size: 13px; }
 .crumb [aria-current] { color: var(--foreground); font-weight: 500; }
