@@ -83,6 +83,7 @@ const categories = [
   ['subscriptions', 'Subscriptions', 'expense', 'indigo', 'subscriptions'],
   ['brain-investment', 'Brain Investment', 'expense', 'plum', 'brain'],
   ['cat-needs', 'Cat Needs', 'expense', 'coral', 'paw'],
+  ['alms', 'Alms', 'expense', 'magenta', 'alms'],
   ['fees', 'Fees', 'expense', 'bronze', 'reports'],
   ['other-expense', 'Others Expenses', 'expense', 'taupe', 'expense']
 ].map(([id, name, type, tone, icon]) => ({ id, name, type, tone, icon }));

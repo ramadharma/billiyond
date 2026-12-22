@@ -96,7 +96,7 @@ test('reset clears ledger records and receipts, restores defaults, and preserves
   ]);
   assert.deepEqual(after.categories.filter(item => item.type === 'expense').map(item => item.name), [
     'Food & Drink', 'Shopping', 'Transport', 'Needs', 'Bills & Utilities', 'Subscriptions',
-    'Brain Investment', 'Cat Needs', 'Fees', 'Others Expenses'
+    'Brain Investment', 'Cat Needs', 'Alms', 'Fees', 'Others Expenses'
   ]);
   assert.equal(new Set(after.categories.map(item => item.tone)).size, after.categories.length);
   assert.equal(uploads.size, 0);
