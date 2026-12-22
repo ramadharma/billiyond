@@ -59,6 +59,15 @@ Saat proyek ditutup, hitung untung/rugi final sebagai total dana yang kembali di
 - Setiap periode punya status **Akan datang**, **Jatuh tempo**, **Terlambat**, atau **Dibayar**. Tagihan yang lewat tetap bisa dikonfirmasi dari riwayat. Menonaktifkan langganan menghentikan periode baru dan mempertahankan riwayat pembayaran.
 - **Konfirmasi pembayaran** membuka modal berisi nominal, wallet, dan tanggal bayar. Nominal dan wallet terisi dari pengaturan langganan dan bisa dikoreksi sebelum menyimpan. Menyimpan membuat satu transaksi pengeluaran dan menautkannya ke periode tagihan. Konfirmasi ganda dari dua perangkat tetap menghasilkan satu pengeluaran. Perubahan atau pembatalan pembayaran memperbarui transaksi dan status tagihan dalam operasi yang sama.
 
+## Date budget
+
+- Jatah default Rp350.000 per minggu, Senin sampai Minggu waktu Jakarta. Sisa jatah tidak dibawa ke minggu berikutnya. Jatah dan angka wheel bisa diubah dan berlaku mulai minggu berjalan. Minggu yang sudah lewat memakai jatah lamanya.
+- **Spin** memilih batas hari itu dari angka wheel yang masih muat di sisa jatah, dengan peluang yang sama. Jika semua angka wheel melebihi sisa jatah, batas hari itu sebesar sisa jatah. Jika jatah habis, Spin tersedia lagi hari Senin.
+- Satu hari punya satu hasil spin di semua perangkat. Membatalkan spin mengembalikan jatah, dan spin ulang di hari yang sama memberi angka yang sama selama masih muat di sisa jatah.
+- Spin tidak membuat transaksi atau mengubah saldo wallet. Pengeluaran dari wallet IDR masuk budget jika switch **Date budget** dinyalakan. Switch mati secara default dan tersedia di semua kategori pengeluaran.
+- Setiap hari memotong jatah sebesar yang lebih besar antara hasil spin dan belanja budget hari itu. Transaksi yang melewati batas tetap tersimpan dan menampilkan peringatan.
+- Halaman Date budget menampilkan jatah, hasil spin, belanja, sisa untuk ditabung (jatah dikurangi belanja), rincian harian, dan transaksi setiap minggu.
+
 ## Laporan dan ekspor Excel
 
 - Laporan mendukung rentang tanggal dan filter wallet serta kategori. Bagian arus kas menampilkan pemasukan, pengeluaran, selisih, dan pengeluaran per kategori. Tampilkan mutasi lain seperti transfer, pokok utang/piutang, dan setoran atau pencairan investasi dengan jenisnya masing-masing. Saldo laporan dihitung hingga akhir periode. Ringkasan valuasi menunjukkan tanggal harga yang dipakai.

@@ -19,9 +19,11 @@ import {
   CreditCard,
   Download,
   Ellipsis,
+  FerrisWheel,
   FileChartColumn,
   Filter,
   HandHeart,
+  Heart,
   Info,
   Landmark,
   Layers,
@@ -89,6 +91,7 @@ export const pages = {
   investments: ['Investments', 'investments'],
   debts: ['Debts & receivables', 'debts'],
   subscriptions: ['Subscriptions', 'subscriptions'],
+  budget: ['Date budget', 'heart'],
   reports: ['Reports', 'reports'],
   settings: ['Settings', 'settings']
 };
@@ -129,6 +132,8 @@ const icons = {
   brain: Brain,
   paw: PawPrint,
   alms: HandHeart,
+  heart: Heart,
+  spin: FerrisWheel,
   bolt: Zap,
   check: Check,
   attachment: Paperclip,

@@ -1,12 +1,16 @@
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import {
   active,
   assetKey,
   balance,
+  budgetDay,
+  budgetFor,
   categoryTones,
   currencies,
   debtSummary,
@@ -14,7 +18,8 @@ import {
   inputAmount,
   position,
   projectSummary,
-  today
+  today,
+  weekStart
 } from './model.js';
 import {
   badge,
@@ -137,6 +142,23 @@ const notes = (value) => (
     <Textarea id="field-notes" name="notes" maxLength={2000} defaultValue={value} />
   </Field>
 );
+function BudgetSwitch({ value, book }) {
+  const [on, setOn] = useState(value === 'on');
+  const { spin, spent, week } = budgetDay(book);
+  const [left, period] = spin == null ? [week.remaining, 'this week'] : [spin - spent, 'today'];
+  return (
+    <Field className="field switch-field" orientation="horizontal">
+      <div>
+        <FieldLabel htmlFor="field-budget">Date budget</FieldLabel>
+        <FieldDescription className="subtle" id="budget-hint">
+          {money(Math.abs(left), 'IDR')} {left < 0 ? 'over' : 'left'} {period}
+        </FieldDescription>
+      </div>
+      <Switch id="field-budget" aria-describedby="budget-hint" checked={on} onCheckedChange={setOn} />
+      <input type="hidden" name="budget" value={on ? 'on' : ''} />
+    </Field>
+  );
+}
 const changeReceipt = (entry) => (
   <Field className="field">
     <FieldLabel htmlFor="field-receipt">
@@ -179,6 +201,10 @@ export function initialForm(action, id, s, due, ref) {
   const existing = item?.wallet ? find(book.wallets, item.wallet) : first;
   const w = existing || { currency: book.settings.currency };
   const currency = item?.currency || w.currency;
+  if (kind === 'budget') {
+    const { limit, wheel } = budgetFor(book, weekStart(today()));
+    return { ...base, limit: String(limit), wheel: wheel.join(', ') };
+  }
   if (kind === 'wallet')
     return {
       ...base,
@@ -205,7 +231,8 @@ export function initialForm(action, id, s, due, ref) {
       notes: item?.notes,
       to: to?.id,
       received: am(item?.received, to?.currency),
-      fee: am(item?.fee, w.currency)
+      fee: am(item?.fee, w.currency),
+      budget: item?.budget ? 'on' : ''
     };
   }
   if (kind === 'goal') {
@@ -400,11 +427,27 @@ export function form(action, id, v, s, due, ref, changeSelectField) {
         {type === 'transfer' && to?.currency !== currency
           ? moneyField('Transfer fee', 'fee', v.fee, currency, true)
           : ''}
+        {type === 'expense' && currency === 'IDR' && <BudgetSwitch value={v.budget} book={book} />}
         {notes(v.notes)}
         {changeReceipt(item)}
       </>
     );
   }
+  if (kind === 'budget')
+    return save(
+      'Edit budget',
+      <>
+        {moneyField('Weekly budget', 'limit', v.limit, 'IDR')}
+        <Field className="field">
+          <FieldLabel htmlFor="field-wheel">Wheel amounts · IDR</FieldLabel>
+          <Input id="field-wheel" name="wheel" defaultValue={v.wheel} required aria-describedby="wheel-hint" />
+          <FieldDescription className="subtle" id="wheel-hint">
+            Enter 2 to 8 amounts, separated by commas.
+          </FieldDescription>
+        </Field>
+        <p className="subtle">Changes apply from this week. Past weeks keep the budget they had.</p>
+      </>
+    );
   if (kind === 'wallet') {
     return save(
       item ? 'Edit wallet' : 'Add wallet',
@@ -738,6 +781,7 @@ export function details(action, id, s) {
             ['Transfer fee', m(item.fee || 0)]
           ]
         : [['Category', category ? badge(category.name, category.tone, false, 'outline') : '–']]),
+      ...(item.budget ? [['Date budget', 'Included']] : []),
       ...(item.notes ? [['Notes', notesText(item.notes)]] : [])
     ]);
     return skel(
@@ -952,8 +996,13 @@ export function confirmation(action, id, due, ref, s) {
   const map = {
     'book-reset': [
       'Reset data?',
-      'This permanently deletes wallets, transactions, receipts, goals, investments, debts, and subscriptions. Default categories are restored and custom categories are deleted.',
+      'This permanently deletes wallets, transactions, receipts, goals, investments, debts, subscriptions, and date budgets. Default categories are restored and custom categories are deleted.',
       'book.reset'
+    ],
+    'budget-unspin': [
+      'Undo spin?',
+      'Today’s limit goes back to this week’s budget. Spinning again today gives the same amount.',
+      'budget.unspin'
     ],
     'transaction-delete': [
       'Delete transaction?',

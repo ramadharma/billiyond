@@ -325,6 +325,20 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
 .allocation-legend .dot { color: var(--tone, var(--muted-foreground)); }
 .allocation-legend strong { margin-left: auto; color: var(--foreground); font-size: 11px; font-weight: 500; }
 .allocation-empty { margin-top: 6px; }
+.budget-card { margin-bottom: 16px; }
+.budget-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px var(--card-inset); }
+.budget-week { display: grid; flex: 1 1 220px; gap: 8px; max-width: 520px; }
+.budget-today { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.budget-summary > .btn { min-width: 112px; }
+.budget-grid { align-items: stretch; }
+.spin-body { display: grid; justify-items: center; align-content: center; gap: 14px; padding: 20px var(--card-inset); }
+.spin-result { display: grid; align-content: center; min-height: 86px; text-align: center; }
+.wheel { position: relative; width: min(100%, 280px); }
+.wheel svg { width: 100%; }
+.wheel path, .wheel circle { fill: var(--tint); stroke: var(--card); stroke-width: 1.5; }
+.wheel text { fill: var(--tone); font-size: 16px; font-weight: 500; text-anchor: middle; dominant-baseline: middle; }
+.wheel .wheel-hub { fill: var(--card); stroke: var(--border); }
+.wheel-pointer { position: absolute; inset-block-start: -4px; inset-inline-start: 50%; width: 20px; height: 18px; translate: -50%; background: var(--foreground); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-bottom: 16px; }
 .metric-body { padding: 10px var(--card-inset); }
 .metric-value { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: clamp(18px, 2.1vw, 26px); letter-spacing: -.03em; }
@@ -360,6 +374,7 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
   .allocation-bar {
     animation: chart-reveal 560ms cubic-bezier(.2, 0, 0, 1) backwards;
   }
+  .wheel-turning { transition: transform 4s cubic-bezier(.12, .7, .1, 1); }
   .meter [data-slot="progress-indicator"] {
     animation: progress-reveal 480ms cubic-bezier(.2, 0, 0, 1);
     transition: transform 280ms cubic-bezier(.2, 0, 0, 1);
@@ -539,6 +554,7 @@ textarea { min-height: 78px; resize: vertical; }
 .two-sides { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .form-error { padding: 8px 10px; border-radius: var(--radius-md); background: var(--red-bg); color: var(--red); font-size: 13px; white-space: pre-line; }
 .field input[aria-invalid="true"] { border-color: var(--red); }
+.switch-field { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); }
 .note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .empty { display: grid; gap: 4px; justify-items: center; margin: 0 var(--card-inset) var(--card-inset); padding: 24px 14px; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--muted-foreground); text-align: center; }
 .empty svg { margin-bottom: 4px; }
@@ -707,6 +723,7 @@ textarea { min-height: 78px; resize: vertical; }
   .mini-label svg { width: 12px; height: 12px; }
   .mini-amount { font-size: clamp(12px, 3.65vw, 17px); }
   .metric-sub { font-size: 11px; }
+  .budget-summary > .btn { flex: 1 1 100%; }
   .stats { gap: 8px; }
   .metric { --card-inset: 9px; }
   .metric-value { font-size: clamp(12px, 3.6vw, 17px); }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../server/worker.js';
-import { emptyBook, ledger, mutate, balance, bills, position, debtSummary, goalSummary, projectSummary, today } from '../public/model.js';
+import { emptyBook, ledger, mutate, balance, bills, budgetDay, budgetOverage, budgetWeek, position, debtSummary, goalSummary, projectSummary, shiftDay, today, weekStart } from '../public/model.js';
 import { report, exportSheets } from '../public/report.js';
 import { localDB } from './local-db.js';
 
@@ -151,6 +151,99 @@ test('Shortcuts can list choices and record income, expenses, and transfers with
     { type: 'transfer', to: 'dollars', amount: 50000, received: 325 }
   ]);
   assert.deepEqual(saved.slice(2).map(transaction => transaction.fee), [0, 2500]);
+});
+
+test('date budget reserves the larger of spin and spending, resets on Monday, and keeps past limits', () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  wallet(book, 'dollars', '100', 'USD');
+  const spend = (id, date, amount, values = {}) =>
+    mutate(book, 'transaction.save', { id, type: 'expense', name: id, wallet: 'bca', category: 'food', date, amount, budget: 'on', ...values });
+  assert.equal(weekStart('2026-02-01'), '2026-01-26');
+  assert.equal(weekStart('2026-02-02'), '2026-02-02');
+  book.spins = [{ id: '2026-02-03', amount: 75_000 }, { id: '2026-02-04', amount: 100_000 }];
+  assert.equal(budgetWeek(book, '2026-02-08').remaining, 175_000);
+  spend('snack', '2026-02-03', '60000');
+  assert.equal(budgetWeek(book, '2026-02-03').remaining, 175_000);
+  assert.equal(budgetOverage(book, '2026-02-03'), null);
+  spend('dinner', '2026-02-03', '40000', { category: 'shopping' });
+  assert.equal(budgetWeek(book, '2026-02-03').remaining, 150_000);
+  assert.deepEqual(budgetOverage(book, '2026-02-03'), { period: 'day', amount: 25_000 });
+  spend('no-spin', '2026-02-05', '120000');
+  assert.deepEqual(budgetDay(book, '2026-02-06').options, []);
+  assert.equal(budgetDay(book, '2026-02-06').available, 30_000);
+  spend('late', '2026-02-07', '50000');
+  assert.deepEqual(budgetOverage(book, '2026-02-07'), { period: 'week', amount: 20_000 });
+  const week = budgetWeek(book, '2026-02-07');
+  assert.deepEqual([week.spun, week.spent, week.savings], [175_000, 270_000, 80_000]);
+  assert.equal(budgetWeek(book, '2026-02-09').remaining, 350_000);
+
+  spend('usd', '2026-02-10', '5', { wallet: 'dollars' });
+  spend('pay', '2026-02-10', '5000', { type: 'income', category: 'salary' });
+  spend('solo', '2026-02-10', '5000', { budget: '' });
+  assert.equal(budgetWeek(book, '2026-02-10').spent, 0);
+  spend('late', '2026-02-07', '50000', { budget: '' });
+  assert.equal(budgetWeek(book, '2026-02-07').spent, 220_000);
+
+  mutate(book, 'budget.save', { limit: '500.000', wheel: '100.000, 50000 80000, 50000' });
+  assert.equal(budgetWeek(book).limit, 500_000);
+  assert.deepEqual(budgetWeek(book).wheel, [50_000, 80_000, 100_000]);
+  assert.equal(budgetWeek(book, shiftDay(today(), -7)).limit, 350_000);
+  for (const values of [{ limit: '0', wheel: '1,2' }, { limit: '50000', wheel: '10000, 60000' }, { limit: '50000', wheel: '10000' }])
+    assert.throws(() => mutate(book, 'budget.save', values));
+  assert.equal(exportSheets(book, { start: '2026-02-03', end: '2026-02-03' }, {}).Transactions[1].at(-1), 'Yes');
+});
+
+test('a day has one spin across devices, cancelling keeps its result, and shortcuts can join the budget', async () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  const { send, unlock, env } = await fixture(book);
+  const session = await unlock();
+  const act = async action => (await send('book', { action, values: {} }, session)).json();
+  assert.equal((await send('book', { action: 'budget.spin', values: {} })).status, 401);
+  assert.match((await act('budget.unspin')).error, /no spin/);
+
+  env.BILLIYOND_SHORTCUT_KEY = 'a'.repeat(64);
+  const shortcut = values => worker.fetch(new Request(origin + '/api/shortcut/transaction?version=2', {
+    method: values ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + env.BILLIYOND_SHORTCUT_KEY },
+    body: values && JSON.stringify(values)
+  }), env);
+  const question = async () => (await (await shortcut()).json()).budgetQuestion;
+  assert.deepEqual(await question(), { Expense: 'no', Income: 'no' });
+
+  const results = await Promise.all([act('budget.spin'), act('budget.spin')]);
+  const { spin } = budgetDay(results[0].book);
+  assert.ok([50_000, 60_000, 75_000, 90_000, 100_000].includes(spin));
+  assert.equal(budgetDay(results[1].book).spin, spin);
+  assert.deepEqual(await question(), { Expense: 'yes', Income: 'no' });
+  const cancelled = (await act('budget.unspin')).book;
+  assert.equal(budgetDay(cancelled).spin, null);
+  assert.equal(budgetWeek(cancelled).remaining, 350_000);
+  for (let i = 0; i < 5; i++) {
+    assert.equal(budgetDay((await act('budget.spin')).book).spin, spin);
+    if (i < 4) await act('budget.unspin');
+  }
+
+  const values = { type: 'Expense', name: 'Dinner', wallet: 'bca · IDR', category: 'Food & Drink' };
+  const over = await shortcut({ ...values, amount: spin + 5000, budget: 'Ya' });
+  assert.equal(over.status, 201);
+  assert.match((await over.json()).message, /lewat Rp\s5\.000 dari batas hari ini/);
+  const solo = await shortcut({ ...values, amount: 10_000, budget: 'Tidak' });
+  assert.equal((await solo.json()).message, 'Transaksi tersimpan di Billiyond.');
+  const saved = (await (await send('book', undefined, session)).json()).book;
+  assert.equal(budgetWeek(saved).spent, spin + 5000);
+  assert.equal(budgetWeek(saved).remaining, 350_000 - spin - 5000);
+});
+
+test('a small remainder becomes the daily limit and an empty budget blocks spinning', () => {
+  const book = emptyBook();
+  const other = shiftDay(weekStart(today()), weekStart(today()) === today() ? 1 : 0);
+  book.spins = [{ id: other, amount: 320_000 }];
+  mutate(book, 'budget.spin', {});
+  assert.equal(budgetDay(book).spin, 30_000);
+  assert.equal(budgetWeek(book).remaining, 0);
+  book.spins = [{ id: other, amount: 350_000 }];
+  assert.throws(() => mutate(book, 'budget.spin', {}), /used up/);
 });
 
 test('editing a transfer replaces both native amounts and leaves cash flow unchanged apart from fees', async () => {

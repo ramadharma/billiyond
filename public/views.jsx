@@ -23,6 +23,7 @@ import {
   totalMoney
 } from './model.js';
 import { report, selectEntries } from './report.js';
+import { budget, budgetCard } from './budget.jsx';
 import {
   badge,
   btn,
@@ -60,6 +61,7 @@ import {
   withEmpty
 } from './ui.jsx';
 
+export { budget };
 const CashFlow = lazy(() => import('./cash-flow.jsx'));
 
 const add = (label, action) => btn(label, action, { classes: 'primary', glyph: 'plus' });
@@ -408,6 +410,7 @@ export function overview(s) {
           )}
         </dl>
       </Panel>
+      {book.wallets.length > 0 && budgetCard(s, cardLink('View date budget', 'budget'))}
       <div className="dashboard-grid">
         <Panel className="chart-card">
           {cardHead(

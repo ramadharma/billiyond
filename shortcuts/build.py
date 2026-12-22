@@ -94,13 +94,18 @@ save({'type': text(kind), 'wallet': text(wallet), 'amount': text(amount), 'name'
 otherwise(transfer)
 category = choose(options, text(kind), '🏷️ Pilih kategori')
 name = ask('✏️ Nama transaksi')
+budget_question = start_if(value_in(value_in(options, 'budgetQuestion'), text(kind)), 'yes')
+choose(options, 'budgetChoices', '💞 Masuk date budget?')
+otherwise(budget_question)
+action('gettext', WFTextActionText='Tidak')
+budget = end_if(budget_question)
 save({'type': text(kind), 'wallet': text(wallet), 'amount': text(amount), 'name': text(name)},
-     category=text(category))
+     category=text(category), budget=text(budget))
 result = end_if(transfer)
 action('notification', WFNotificationActionTitle='✅ Billiyond',
        WFNotificationActionBody=text(value_in(result, 'message')), WFNotificationActionSound=False)
 shortcut = {
-    'WFWorkflowName': 'Catat Transaksi Billiyond v2.1',
+    'WFWorkflowName': 'Catat Transaksi Billiyond v2.2',
     'WFWorkflowClientVersion': '3036.0.4',
     'WFWorkflowMinimumClientVersion': 900,
     'WFWorkflowMinimumClientVersionString': '900',

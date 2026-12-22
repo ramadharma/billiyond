@@ -9,6 +9,7 @@ Billiyond is a personal money tracker for wallets, transactions, savings goals, 
 - Track income, spending, and transfers across wallets in their original currencies.
 - Attach a photo or PDF receipt to a transaction.
 - Follow savings goals, debt repayments, investments, and upcoming bills.
+- Spin a wheel for a daily date limit and track a weekly budget in IDR.
 - Filter reports by date, wallet, and category, then export them to Excel.
 - Open the same ledger across devices with a six-digit PIN.
 
@@ -67,3 +68,10 @@ The [Catat Transaksi Billiyond v2.1 shortcut](shortcuts/Catat%20Transaksi%20Bill
 1. Deploy the Worker and generate an access key with `openssl rand -hex 32`. Set it as the Worker secret `BILLIYOND_SHORTCUT_KEY` with `npx wrangler secret put BILLIYOND_SHORTCUT_KEY`. For local testing, pass it as an environment variable to `npm run dev`.
 2. Import the shortcut and replace the placeholder in its first Text action with the same key. The key can list active wallet and category choices and create transactions. Keep it in your personal copy of the shortcut.
 3. On iPhone, select **Catat Transaksi Billiyond v2.1** in **Settings → Accessibility → Touch → Back Tap → Double Tap**. The existing key works with v2.1.
+
+Version 2.2 also asks **Masuk date budget?** for expenses on days with a spin. Earlier versions keep working without that question. Build and sign it on a Mac, then share the signed file to your iPhone:
+
+```sh
+python3 shortcuts/build.py "/tmp/billiyond-unsigned.shortcut"
+shortcuts sign --mode anyone --input "/tmp/billiyond-unsigned.shortcut" --output "shortcuts/Catat Transaksi Billiyond v2.2.shortcut"
+```

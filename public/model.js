@@ -8,6 +8,7 @@ export const shiftDay = (day, offset) => {
   date.setUTCDate(date.getUTCDate() + offset);
   return date.toISOString().slice(0, 10);
 };
+export const weekStart = day => shiftDay(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7));
 export const daysInMonth = month => {
   const [year, number] = month.split('-').map(Number);
   return new Date(Date.UTC(year, number, 0)).getUTCDate();
@@ -88,7 +89,7 @@ const categories = [
   ['other-expense', 'Others Expenses', 'expense', 'taupe', 'expense']
 ].map(([id, name, type, tone, icon]) => ({ id, name, type, tone, icon }));
 export const categoryTones = ['neutral', ...new Set(categories.map(category => category.tone))];
-export const emptyBook = () => ({ wallets: [], categories: structuredClone(categories), transactions: [], debts: [], goals: [], assets: [], projects: [], subscriptions: [], prices: {}, settings: { currency: 'IDR' } });
+export const emptyBook = () => ({ wallets: [], categories: structuredClone(categories), transactions: [], debts: [], goals: [], assets: [], projects: [], subscriptions: [], budgets: [], spins: [], prices: {}, settings: { currency: 'IDR' } });
 export const find = (list, id) => list.find(item => item.id === id);
 export const active = list => list.filter(item => !item.archived && !item.closed && !item.ended);
 export const sortNew = (a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0);
@@ -161,6 +162,39 @@ export function bills(book, through = shiftDay(today(), 7)) {
     }
     return entries;
   }).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+const defaultBudget = { limit: 350_000, wheel: [50_000, 60_000, 75_000, 90_000, 100_000] };
+// A saved budget applies from its week onward, so past weeks keep the limit they had.
+export const budgetFor = (book, week) =>
+  book.budgets.filter(item => item.id <= week).sort((a, b) => b.id.localeCompare(a.id))[0] || defaultBudget;
+
+// Each day uses its spin or its spending, whichever is larger. All amounts are in IDR.
+export function budgetWeek(book, day = today()) {
+  const start = weekStart(day);
+  const { limit, wheel } = budgetFor(book, start);
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = shiftDay(start, index);
+    const spin = book.spins.find(item => item.id === date && !item.cancelled)?.amount ?? null;
+    const entries = book.transactions.filter(entry => entry.budget && entry.date === date).sort(sortNew);
+    const spent = entries.reduce((sum, entry) => sum + entry.amount, 0);
+    return { date, spin, spent, entries, used: Math.max(spin || 0, spent) };
+  });
+  const sum = key => days.reduce((total, item) => total + (item[key] || 0), 0);
+  const spent = sum('spent');
+  return { start, end: shiftDay(start, 6), limit, wheel, days, spun: sum('spin'), spent, remaining: limit - sum('used'), savings: Math.max(0, limit - spent) };
+}
+export function budgetDay(book, date = today()) {
+  const week = budgetWeek(book, date);
+  const day = week.days.find(item => item.date === date);
+  const available = Math.max(0, week.remaining + day.used);
+  return { ...day, week, available, options: week.wheel.filter(option => option <= available) };
+}
+export function budgetOverage(book, date) {
+  const { spin, spent, week } = budgetDay(book, date);
+  if (week.remaining < 0) return { period: 'week', amount: -week.remaining };
+  if (spin != null && spent > spin) return { period: 'day', amount: spent - spin };
+  return null;
 }
 
 export function ledger(book) {
@@ -277,6 +311,7 @@ const replace = (list, record) => {
   else list[index] = record;
 };
 const remove = (list, id) => list.splice(list.indexOf(recordFor(list, id)), 1);
+const rupiah = value => amount(String(value ?? '').trim().replace(/\.(?=\d{3}(?!\d))/g, ''), 'IDR');
 const managedLists = {
   wallet: 'wallets', category: 'categories', transaction: 'transactions',
   debt: 'debts', goal: 'goals', asset: 'assets', project: 'projects', subscription: 'subscriptions'
@@ -297,6 +332,31 @@ export function mutate(book, action, values) {
     const key = assetKey(asset);
     book.prices[key] = { price: positiveDecimal(values.price), date: date(values.date), currency: asset.currency, source: 'Manual' };
     for (const holding of book.assets) if (assetKey(holding) === key) position(holding, book.prices);
+    return;
+  }
+  if (entity === 'budget') {
+    const day = today();
+    if (operation === 'save') {
+      const limit = rupiah(values.limit);
+      const wheel = [...new Set(String(values.wheel ?? '').split(/[\s,;]+/).filter(Boolean).map(rupiah))].sort((a, b) => a - b);
+      requireRule(wheel.length >= 2 && wheel.length <= 8, 'Enter 2 to 8 different wheel amounts.');
+      requireRule(wheel.at(-1) <= limit, 'Wheel amounts must fit within the weekly budget.');
+      replace(book.budgets, { id: weekStart(day), limit, wheel });
+      return;
+    }
+    const spin = find(book.spins, day);
+    if (operation === 'spin') {
+      if (spin && !spin.cancelled) return;
+      const { available, options } = budgetDay(book, day);
+      requireRule(available > 0, 'This week’s budget is used up. It resets on Monday.');
+      // A cancelled spin keeps its result, so cancelling is not a way to spin again.
+      const amount = spin && spin.amount <= available ? spin.amount : options.length ? options[Math.floor(Math.random() * options.length)] : available;
+      replace(book.spins, { id: day, amount });
+      return;
+    }
+    requireRule(operation === 'unspin', 'Unknown action.');
+    requireRule(spin && !spin.cancelled, 'There is no spin to cancel today.');
+    replace(book.spins, { ...spin, cancelled: true });
     return;
   }
   requireRule(list, 'Unknown action.');
@@ -366,6 +426,7 @@ export function mutate(book, action, values) {
     } else {
       record.category = categoryFor(book, values.category, type, old?.category);
       find(book.categories, record.category).used = true;
+      if (type === 'expense' && w.currency === 'IDR' && values.budget === 'on') record.budget = true;
     }
     w.currencyLocked = true;
     replace(list, record);

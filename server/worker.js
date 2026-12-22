@@ -1,4 +1,4 @@
-import { active, emptyBook, find, mutate, requireRule, today } from '../public/model.js';
+import { active, budgetDay, budgetOverage, emptyBook, find, money, mutate, requireRule, today } from '../public/model.js';
 import { exportSheets } from '../public/report.js';
 import { bitcoin, getRates } from './rates.js';
 import { xlsx } from './xlsx.js';
@@ -259,7 +259,9 @@ async function shortcutTransaction(req, db, key) {
         wallets: [...wallets.keys()],
         walletCurrencies: Object.fromEntries([...wallets].map(([label, id]) => [label, find(book.wallets, id).currency])),
         Expense: expense,
-        Income: income
+        Income: income,
+        budgetQuestion: { Expense: budgetDay(book).spin == null ? 'no' : 'yes', Income: 'no' },
+        budgetChoices: ['Tidak', 'Ya']
       });
     }
     return json({
@@ -270,12 +272,12 @@ async function shortcutTransaction(req, db, key) {
     });
   }
   if (req.method !== 'POST') return fail('Use GET or POST.', 405);
-  const { type: choice, name, wallet, category, amount, to, received, fee } = (await (await limitedBody(req, 4096)).json()) || {};
+  const { type: choice, name, wallet, category, amount, to, received, fee, budget } = (await (await limitedBody(req, 4096)).json()) || {};
   const type = typeof choice === 'string' ? choice.toLowerCase() : '';
   requireRule(['expense', 'income', 'transfer'].includes(type), 'Choose expense, income, or transfer.');
   const id = crypto.randomUUID();
   const date = today();
-  await updateBook(db, book => {
+  const { book: saved } = await updateBook(db, book => {
     const wallets = shortcutWallets(book);
     const source = find(book.wallets, wallets.get(wallet));
     requireRule(source, 'Choose an available wallet.');
@@ -288,10 +290,13 @@ async function shortcutTransaction(req, db, key) {
       if (source.currency !== destination.currency) values.received = shortcutAmount(received);
     } else {
       values.category = shortcutCategories(book, type).get(category);
+      if (budget === 'Ya') values.budget = 'on';
     }
     mutate(book, 'transaction.save', values);
   });
-  return json({ message: 'Transaksi tersimpan di Billiyond.' }, 201);
+  const over = find(saved.transactions, id).budget && budgetOverage(saved, date);
+  const warning = over ? ` Date budget lewat ${money(over.amount)} dari batas ${over.period === 'day' ? 'hari' : 'minggu'} ini.` : '';
+  return json({ message: 'Transaksi tersimpan di Billiyond.' + warning }, 201);
 }
 
 async function handle(req, env) {
@@ -299,7 +304,7 @@ async function handle(req, env) {
   const path = url.pathname;
   const method = req.method;
   if (!path.startsWith('/api/')) {
-    if (['/reports', '/transactions', '/wallets', '/goals', '/investments', '/debts', '/subscriptions', '/settings'].includes(path)) {
+    if (['/reports', '/transactions', '/wallets', '/goals', '/investments', '/debts', '/subscriptions', '/budget', '/settings'].includes(path)) {
       return env.ASSETS.fetch(new Request(new URL('/', url), req));
     }
     return env.ASSETS.fetch(req);

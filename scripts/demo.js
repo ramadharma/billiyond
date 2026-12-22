@@ -43,6 +43,12 @@ export function demoBook() {
     { id: 'prev-i', date: d(1, previous), name: 'Salary and studio work', type: 'income', amount: 12_900_000, wallet: 'bca', category: 'salary' },
     { id: 'prev-e', date: d(2, previous), name: 'Household and living expenses', type: 'expense', amount: 5_925_000, wallet: 'bca', category: 'needs' }
   );
+  const outing = shiftDay(today(), -7);
+  book.transactions.push(
+    { id: 'date-1', date: outing, name: 'Martabak and iced tea', type: 'expense', amount: 68_000, wallet: 'gopay', category: 'food', budget: true },
+    { id: 'date-2', date: shiftDay(outing, -1), name: 'Movie snacks', type: 'expense', amount: 82_000, wallet: 'gopay', category: 'food', budget: true }
+  );
+  book.spins = [{ id: outing, amount: 90_000 }, { id: shiftDay(outing, -1), amount: 75_000 }];
   book.goals = [
     { id: 'emergency-goal', name: 'Emergency fund', target: 20_000_000, wallet: 'jago', due: '' },
     { id: 'kyoto-goal', name: 'Kyoto trip', target: 7_500_000, wallet: 'travel', due: shiftMonth(current, 4) + '-21' }

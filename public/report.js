@@ -52,12 +52,12 @@ export function exportSheets(book, filters, rates) {
       ...data.categories.map(n => [n.category.name, original(n.total, cur), cur, n.partial ? 'Partial' : ''])
     ],
     Transactions: [
-      ['Date', 'Name', 'Type', 'Category', 'Wallet', 'Amount', 'Currency', 'To wallet', 'Received', 'Received currency', 'Display amount', 'Display currency', 'Rate', 'Rate date', 'Notes'],
+      ['Date', 'Name', 'Type', 'Category', 'Wallet', 'Amount', 'Currency', 'To wallet', 'Received', 'Received currency', 'Display amount', 'Display currency', 'Rate', 'Rate date', 'Notes', 'Date budget'],
       ...data.entries.map(t => {
         const wallet = find(book.wallets, t.wallet);
         const to = find(book.wallets, t.to);
         const fx = exchange(t.amount, wallet.currency, cur, rates, t.date);
-        return [t.date, t.name, t.type, find(book.categories, t.category)?.name, wallet.name, major(t.amount, wallet.currency), wallet.currency, to?.name, to ? major(t.received, to.currency) : null, to?.currency, original(fx.value, cur), cur, fx.rate ? Number(fx.rate) : null, fx.date, t.notes];
+        return [t.date, t.name, t.type, find(book.categories, t.category)?.name, wallet.name, major(t.amount, wallet.currency), wallet.currency, to?.name, to ? major(t.received, to.currency) : null, to?.currency, original(fx.value, cur), cur, fx.rate ? Number(fx.rate) : null, fx.date, t.notes, t.budget ? 'Yes' : ''];
       })
     ],
     Wallets: [

@@ -27,7 +27,7 @@ import { Toaster } from '@/components/ui/sonner';
 import brandMarkUrl from './billiyond.svg?url';
 import './theme.css';
 import './styles.css';
-import { active, daysInMonth, find, ledger, shiftMonth, today } from './model.js';
+import { active, budgetDay, budgetOverage, daysInMonth, find, ledger, money, shiftMonth, today } from './model.js';
 import { badge, btn, Dropdown, icon, linkTo, pages, Panel } from './ui.jsx';
 import { currencies } from './model.js';
 import * as views from './views.jsx';
@@ -73,6 +73,9 @@ const s = {
   menu: false,
   demo: false,
   txFiltersOpen: false,
+  budgetWeek: '',
+  spin: null,
+  spinTurns: 0,
   setFilter
 };
 let dialogContext = null;
@@ -139,7 +142,7 @@ function render() {
           </div>
           <div className="nav-group">
             <span className="nav-label">Planning</span>
-            {['goals', 'investments', 'debts', 'subscriptions'].map(navItem)}
+            {['budget', 'goals', 'investments', 'debts', 'subscriptions'].map(navItem)}
           </div>
         </nav>
         <div className="rail-footer">
@@ -304,12 +307,12 @@ function renderKeepingFocus() {
   if (selector) root.querySelector(selector)?.focus({ preventScroll: true });
 }
 async function syncView() {
-  if (locked || pending || !s.book) return;
+  if (locked || pending || s.spin || !s.book) return;
   const page = s.view;
   const generation = bookGeneration;
   try {
     const { book } = await api('book');
-    if (locked || pending || s.view !== page || generation !== bookGeneration) return;
+    if (locked || pending || s.spin || s.view !== page || generation !== bookGeneration) return;
     setBook(book);
     renderKeepingFocus();
   } catch (error) {
@@ -559,6 +562,9 @@ async function submitEdit(node) {
         }
       }
     }
+    const spent = action === 'transaction.save' && find(s.book.transactions, values.id);
+    const over = spent?.budget && budgetOverage(s.book, spent.date);
+    if (over) message = message.replace(/\.$/, '') + `. ${money(over.amount)} over the ${over.period === 'day' ? 'day’s limit' : 'week’s date budget'}.`;
     if (action === 'subscription.pay') message = 'Payment recorded';
     if (action === 'subscription.unpay') message = 'Payment removed';
     if (action === 'subscription.save' && dialogContext?.action === 'subscription-new')
@@ -596,6 +602,40 @@ async function submitPin(node) {
 }
 
 let actionPending = false;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function spinBudget() {
+  if (s.spin || pending || locked) return;
+  if (s.view !== 'budget') navigate('budget');
+  const before = budgetDay(s.book);
+  s.spin = { amount: null };
+  s.budgetWeek = '';
+  render();
+  root.querySelector('main')?.focus({ preventScroll: true });
+  try {
+    // The server saves the result first. The wheel then turns to that amount.
+    const [{ book }] = await Promise.all([api('book', { action: 'budget.spin', values: {} }), wait(80)]);
+    const { spin } = budgetDay(book);
+    if (locked) return;
+    if (before.options.includes(spin) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      s.spin = { amount: spin };
+      s.spinTurns += 6;
+      render();
+      await wait(4200);
+    }
+    if (locked) return;
+    s.spin = null;
+    setBook(book);
+    render();
+    toast(`Today’s limit is ${money(spin)}`);
+  } catch (error) {
+    if (!locked) toast(error.message);
+  } finally {
+    if (s.spin) {
+      s.spin = null;
+      render();
+    }
+  }
+}
 async function specialAction(action, control) {
   if (actionPending) return;
   if (action === 'resume') {
@@ -683,7 +723,8 @@ document.addEventListener('click', (event) => {
       root.querySelector('.pager button:not(:disabled)')
     )?.focus();
   } else if (['lock', 'export', 'btc', 'resume'].includes(action)) specialAction(action, control);
-  else showDialog(action, control.dataset);
+  else if (action === 'budget-spin') spinBudget();
+  else if (!s.spin) showDialog(action, control.dataset);
 });
 document.addEventListener('input', (event) => {
   const input = event.target;
@@ -718,7 +759,8 @@ async function setFilter(filter, value) {
   } else if (filter === 'month') {
     if (s.month === value) return;
     s.month = value;
-  } else if (s.view === 'reports') s.filters[filter] = value;
+  } else if (filter === 'budgetWeek') s.budgetWeek = value;
+  else if (s.view === 'reports') s.filters[filter] = value;
   else s.tx[filter] = value;
   s.page = 0;
   render();
