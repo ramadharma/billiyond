@@ -1,4 +1,4 @@
-import { cloneElement, useLayoutEffect, useRef, useState } from 'react';
+import { cloneElement, Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { TZDate } from 'react-day-picker';
 import {
   ArrowDownLeft,
@@ -587,12 +587,30 @@ export const paginator = (count, page, size) =>
 export const transactionLink = (entry) =>
   entry.locked ? [entry.group + '-details', entry.source] : ['transaction-details', entry.id];
 
-export const dateTag = (text = 'Date') => (
-  <Badge variant="secondary" className="badge tone-pink date-tag" title="In Date budget">
-    {icon('heart', 11)}
-    {text}
-  </Badge>
+// A small icon that says something about a transaction. Screen readers get the words.
+export const mark = (glyph, label) => (
+  <span className={`mark mark-${glyph}`} title={label}>
+    {icon(glyph, 13)}
+    <span className="sr-only">{label}</span>
+  </span>
 );
+
+// The last word and the icons wrap together, so an icon never sits alone on a line.
+function titleWithMarks(name, marks) {
+  const cut = name.lastIndexOf(' ') + 1;
+  const last = name.slice(cut);
+  return (
+    <span className="table-title">
+      {name.slice(0, cut)}
+      <span className={last.length > 14 ? undefined : 'keep-together'}>
+        {last}
+        {marks.map(([glyph, label]) => (
+          <Fragment key={glyph}> {mark(glyph, label)}</Fragment>
+        ))}
+      </span>
+    </span>
+  );
+}
 
 export function table(entries, book, { compact = false, editable = false, tagged = true } = {}) {
   if (!entries.length)
@@ -614,6 +632,10 @@ export function table(entries, book, { compact = false, editable = false, tagged
       'loan repayment',
       'project payout'
     ].includes(entry.type);
+    const marks = [
+      ...(tagged && entry.budget ? [['heart', 'Date budget']] : []),
+      ...(!compact && entry.receipt ? [['attachment', 'Receipt attached']] : [])
+    ];
     const transfer = entry.type === 'transfer';
     const sign = transfer ? '' : positive ? '+' : '−';
     const categoryName = category?.name || typeNames[entry.type];
@@ -638,11 +660,11 @@ export function table(entries, book, { compact = false, editable = false, tagged
                 data-id={id}
                 aria-haspopup="dialog"
               >
-                <span className="table-title">{entry.name}</span>
-                {tagged && entry.budget && <> {dateTag()}</>}
+                {marks.length ? titleWithMarks(entry.name, marks) : <span className="table-title">{entry.name}</span>}
               </Button>
               <span className="row-meta">
-                {thisYear ? dateText(entry.date, shortDate) : date} · {categoryName}
+                {categoryName}
+                {!compact && ' · ' + walletName}
               </span>
               {!compact && <span className="row-wallet">{walletName}</span>}
             </div>
@@ -659,26 +681,26 @@ export function table(entries, book, { compact = false, editable = false, tagged
         )}
         <TableCell className="cell-amount">
           <div className="table-amount">
-            <bdi className={`amount ${positive ? 'positive' : ''}`}>{amount}</bdi>
+            <div className="amount-stack">
+              <bdi className={`amount ${positive ? 'positive' : ''}`}>{amount}</bdi>
+              <span className="row-date">{thisYear ? dateText(entry.date, shortDate) : date}</span>
+            </div>
             {editable && !entry.locked ? (
-              <>
-                {entry.receipt && icon('attachment', 14)}
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  type="button"
-                  className="row-edit"
-                  data-action="transaction-edit"
-                  data-id={entry.id}
-                  aria-haspopup="dialog"
-                  aria-label={`Edit ${entry.name}`}
-                  title={`Edit ${entry.name}`}
-                >
-                  {icon('edit', 15)}
-                </Button>
-              </>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                type="button"
+                className="row-edit"
+                data-action="transaction-edit"
+                data-id={entry.id}
+                aria-haspopup="dialog"
+                aria-label={`Edit ${entry.name}`}
+                title={`Edit ${entry.name}`}
+              >
+                {icon('edit', 15)}
+              </Button>
             ) : (
-              !compact && icon(entry.receipt ? 'attachment' : 'right', 14)
+              !compact && icon('right', 14)
             )}
           </div>
         </TableCell>
