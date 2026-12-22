@@ -255,14 +255,16 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
 .card-body {
   min-inline-size: 0;
   padding: 0;
+  margin-block-start: 1px;
   background: var(--card);
-  border-block-start: 1px solid var(--border);
+  /* A border on one side thins out around the corners. A ring keeps its width. */
+  box-shadow: 0 0 0 1px var(--border);
   border-start-start-radius: var(--card-edge);
   border-start-end-radius: var(--card-edge);
   overflow: hidden;
 }
 .card-body:has(+ .card-foot) {
-  border-block-end: 1px solid var(--border);
+  margin-block-end: 1px;
   border-end-start-radius: var(--card-edge);
   border-end-end-radius: var(--card-edge);
 }
