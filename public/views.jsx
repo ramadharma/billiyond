@@ -3,6 +3,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import {
   active,
   balance,
@@ -24,6 +25,7 @@ import {
 } from './model.js';
 import { report, selectEntries } from './report.js';
 import { budget, budgetCard } from './budget.jsx';
+import { soundOn } from './sound.js';
 import {
   badge,
   btn,
@@ -1075,6 +1077,10 @@ export function settings(s) {
                 value={theme}
                 onChange={(next) => s.setFilter('theme', next)}
               />
+            ),
+            listRow(
+              nameWith('Sound', 'Soft taps for buttons and the wheel. Saved on this device.', 'sound'),
+              <Switch aria-label="Sound" checked={soundOn()} onCheckedChange={(on) => s.setFilter('sound', on)} />
             ),
             listRow(nameWith('Time zone', 'Used for transactions, reports and due dates.', 'clock'), 'Asia/Jakarta'),
             listRow(

@@ -45,6 +45,7 @@ import {
   Sun,
   Target,
   TrendingUp,
+  Volume2,
   Wallet,
   X,
   Zap
@@ -110,6 +111,7 @@ const icons = {
   reports: FileChartColumn,
   settings: Settings,
   sun: Sun,
+  sound: Volume2,
   moon: Moon,
   lock: LockKeyhole,
   chevron: ChevronDown,

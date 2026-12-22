@@ -21,6 +21,7 @@ import {
   Panel,
   table
 } from './ui.jsx';
+import { wheelTick } from './sound.js';
 
 const short = (amount) => (amount % 1000 ? money(amount) : amount / 1000 + 'k');
 const point = (degrees, radius) => {
@@ -54,6 +55,7 @@ function Wheel({ options, amount, turns, turning }) {
     }
     let frame;
     let tilt = 0;
+    let peg = Math.floor(from / pegGap);
     const start = performance.now();
     const tick = (now) => {
       const progress = Math.min(1, Math.max(0, now - start) / spinTime);
@@ -62,6 +64,10 @@ function Wheel({ options, amount, turns, turning }) {
       const past = ((next % pegGap) + pegGap) % pegGap;
       tilt += ((past < 7 ? -3.2 * past : 0) - tilt) * 0.45;
       place(next, progress === 1 ? 0 : tilt);
+      if (Math.floor(next / pegGap) !== peg) {
+        peg = Math.floor(next / pegGap);
+        wheelTick();
+      }
       if (progress < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);

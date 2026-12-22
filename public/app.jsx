@@ -33,6 +33,7 @@ import { btn, Dropdown, icon, linkTo, pages, Panel } from './ui.jsx';
 import { currencies } from './model.js';
 import * as views from './views.jsx';
 import { confirmation, details, form, initialForm } from './forms.jsx';
+import { setSound, wheelStop } from './sound.js';
 
 const root = document.querySelector('#root');
 const pageRoot = createRoot(root);
@@ -188,7 +189,6 @@ function render() {
           </div>
           <div className="top-actions" inert={s.menu}>
             <Switch
-              className="theme-switch"
               aria-label="Dark mode"
               checked={dark}
               onCheckedChange={(on) => setFilter('theme', on ? 'dark' : 'light')}
@@ -635,6 +635,7 @@ async function spinBudget() {
     s.spin = null;
     setBook(book);
     render();
+    wheelStop();
     toast(`Today’s limit is ${money(spin)}`);
   } catch (error) {
     if (!locked) toast(error.message);
@@ -763,6 +764,10 @@ async function setFilter(filter, value) {
   } else if (filter === 'theme') {
     localStorage.setItem('billiyond-theme', value);
     applyTheme(value);
+    render();
+    return;
+  } else if (filter === 'sound') {
+    setSound(value);
     render();
     return;
   } else if (filter === 'month') {
