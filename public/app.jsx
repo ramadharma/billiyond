@@ -28,12 +28,12 @@ import { Toaster } from '@/components/ui/sonner';
 import brandMarkUrl from './billiyond.svg?url';
 import './theme.css';
 import './styles.css';
-import { active, budgetDay, budgetOverage, daysInMonth, find, ledger, money, shiftMonth, today } from './model.js';
+import { active, balance, budgetDay, budgetOverage, daysInMonth, find, ledger, money, shiftMonth, today } from './model.js';
 import { btn, Dropdown, icon, linkTo, pages, Panel } from './ui.jsx';
 import { currencies } from './model.js';
 import * as views from './views.jsx';
 import { confirmation, details, form, initialForm } from './forms.jsx';
-import { setSound, wheelStop } from './sound.js';
+import { savedSound, setSound, wheelStop } from './sound.js';
 
 const root = document.querySelector('#root');
 const pageRoot = createRoot(root);
@@ -534,6 +534,16 @@ function errorLine(node, message) {
   target.hidden = false;
   target.textContent = message;
 }
+// Above zero when wallets only gained money, below zero when they only lost it.
+function moneyDirection(before, after) {
+  const total = ({ entries }, wallet) => (wallet ? balance(wallet, entries, '9999-12-31') : 0);
+  const ids = new Set([...before.book.wallets, ...after.book.wallets].map((wallet) => wallet.id));
+  const changes = [...ids].map((id) =>
+    Math.sign(total(after, find(after.book.wallets, id)) - total(before, find(before.book.wallets, id)))
+  );
+  const up = changes.includes(1);
+  return up === changes.includes(-1) ? 0 : up ? 1 : -1;
+}
 async function submitEdit(node) {
   if (!dialogModel?.action || dialogModel.disabled || pending) return;
   const missingDate = [...node.querySelectorAll('[data-required-date]')].find((input) => !input.value);
@@ -552,6 +562,7 @@ async function submitEdit(node) {
   submit.disabled = true;
   submit.textContent = action === 'book.reset' ? 'Resetting…' : 'Saving…';
   pending = true;
+  const before = { book: s.book, entries: s.entries };
   try {
     let message = (await save(action, values)) || 'Saved';
     if (action === 'book.reset') {
@@ -581,6 +592,8 @@ async function submitEdit(node) {
     const selector = closeDialog();
     render();
     restoreDialogFocus(selector);
+    const removed = /\.(delete|reset|un\w+)$/.test(action);
+    savedSound(removed ? 0 : moneyDirection(before, s));
     toast(message);
     refreshRates();
   } catch (error) {

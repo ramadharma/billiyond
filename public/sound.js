@@ -2,6 +2,7 @@
 const key = 'billiyond-sound';
 let context;
 let lastTick = 0;
+let lastPress = 0;
 let pressed = false;
 
 export const soundOn = () => localStorage.getItem(key) !== 'off';
@@ -41,7 +42,7 @@ export function tap(audio, start, { pitch = 1, level = 1, length = 1 } = {}) {
   voice(noise, 0.07, 0.014);
 }
 
-export function thock(options = {}) {
+export function thock({ delay = 0, ...options } = {}) {
   if (!soundOn() || !window.AudioContext) return;
   if (!context) {
     // Mix with music that is already playing, and stay quiet when an iPhone is on silent.
@@ -51,7 +52,7 @@ export function thock(options = {}) {
   if (context.state !== 'running') context.resume().catch(() => {});
   // A small change each time keeps repeated taps from sounding mechanical.
   const pitch = (options.pitch || 1) * (0.97 + Math.random() * 0.06);
-  tap(context, context.currentTime, { ...options, pitch });
+  tap(context, context.currentTime + delay, { ...options, pitch });
 }
 
 // A fast wheel passes up to 90 pegs a second. Skipping most of them keeps it soft.
@@ -61,6 +62,14 @@ export function wheelTick() {
   lastTick = now;
   thock({ pitch: 1.35, level: 0.4, length: 0.6 });
 }
+// Money in rises, money out falls, and anything else is one deeper tap.
+export function savedSound(direction) {
+  // Leave a gap after the tap on Save, which can be only a few milliseconds earlier.
+  const delay = Math.max(0, 140 - (performance.now() - lastPress)) / 1000;
+  if (!direction) return thock({ delay, pitch: 0.85, length: 1.3 });
+  thock({ delay, pitch: direction > 0 ? 1 : 1.2, level: 0.9 });
+  thock({ delay: delay + 0.11, pitch: direction > 0 ? 1.5 : 0.8, length: 1.5 });
+}
 export const wheelStop = () => thock({ pitch: 0.8, level: 1.3, length: 1.6 });
 
 const pressable =
@@ -68,6 +77,7 @@ const pressable =
 function press(event) {
   const control = event.target.closest?.(pressable);
   if (!control || control.matches(':disabled, [aria-disabled="true"], [data-disabled]')) return false;
+  lastPress = performance.now();
   const checked = control.role === 'switch' && control.ariaChecked;
   thock({ pitch: checked ? (checked === 'true' ? 0.9 : 1.15) : 1 });
   return true;
