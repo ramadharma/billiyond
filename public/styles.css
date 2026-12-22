@@ -556,7 +556,7 @@ textarea { min-height: 78px; resize: vertical; }
 .field input[aria-invalid="true"] { border-color: var(--red); }
 .switch-field { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); }
 .note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.empty { display: grid; gap: 4px; justify-items: center; margin: 0 var(--card-inset) var(--card-inset); padding: 24px 14px; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--muted-foreground); text-align: center; }
+.empty { display: grid; width: auto; gap: 4px; justify-items: center; margin: 0 var(--card-inset) var(--card-inset); padding: 24px 14px; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--muted-foreground); text-align: center; }
 .empty svg { margin-bottom: 4px; }
 .empty strong { color: var(--foreground); }
 .empty p { font-size: 13px; }
