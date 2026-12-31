@@ -500,12 +500,19 @@ export function mutate(book, action, values) {
     w.currencyLocked = true;
     return;
   }
+  if (entity === 'goal' && ['share', 'unshare'].includes(operation)) {
+    requireRule(old, 'This goal no longer exists.');
+    // Each new link is random, so a link that was turned off never works again.
+    if (operation === 'share') old.share ||= Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('');
+    else delete old.share;
+    return;
+  }
   if (entity === 'goal' && operation === 'save') {
     requireRule(!old?.closed, 'This goal is closed.');
     const w = walletFor(book, values.wallet, old?.wallet);
     requireRule(!book.goals.some(item => item.id !== id && item.wallet === w.id && !item.closed), 'This wallet already has an active goal.');
     w.currencyLocked = true;
-    replace(list, { id, name: name(values.name), target: amount(values.target, w.currency), wallet: w.id, due: date(values.due, true) });
+    replace(list, { id, name: name(values.name), target: amount(values.target, w.currency), wallet: w.id, due: date(values.due, true), share: old?.share });
     return;
   }
   if (entity === 'asset' && operation === 'save') {

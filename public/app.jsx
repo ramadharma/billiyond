@@ -33,6 +33,7 @@ import { btn, Dropdown, icon, linkTo, pages, Panel } from './ui.jsx';
 import { currencies } from './model.js';
 import * as views from './views.jsx';
 import { confirmation, details, form, goalWallets, initialForm } from './forms.jsx';
+import { sharedGoalPage } from './share.jsx';
 import { moneySound, setSound, wheelStop } from './sound.js';
 
 const root = document.querySelector('#root');
@@ -53,6 +54,7 @@ const route = () => {
   const page = location.pathname.split('/')[1];
   return Object.hasOwn(pages, page) ? page : 'overview';
 };
+const shareToken = /^\/share\/([^/]+)/.exec(location.pathname)?.[1];
 const month = today().slice(0, 7);
 const s = {
   book: null,
@@ -263,12 +265,12 @@ function renderGate(demo = false) {
   if (!demo) root.querySelector('input')?.focus();
 }
 
-function failedOpen(error) {
+function failedOpen(error, title = 'Billiyond couldn’t open') {
   drawPage(
     <main className="gate" id="main">
       <Panel className="gate-card">
         {logo(42)}
-        <h1>Billiyond couldn’t open</h1>
+        <h1>{title}</h1>
         <p className="muted">{error.message}</p>
         <div className="actions section-gap">{btn('Try again', 'resume')}</div>
       </Panel>
@@ -329,7 +331,18 @@ async function syncView() {
   }
   refreshRates();
 }
+async function openShare() {
+  try {
+    const { goal } = await api('share/' + encodeURIComponent(shareToken));
+    document.title = goal.name + ' · Billiyond';
+    drawPage(sharedGoalPage(goal, logo()));
+  } catch (error) {
+    document.title = 'Shared goal · Billiyond';
+    failedOpen(error, 'This goal can’t be shown');
+  }
+}
 async function openApp() {
+  if (shareToken) return openShare();
   try {
     const session = await api('session');
     s.demo = session.demo;
@@ -581,9 +594,17 @@ async function submitEdit(node) {
     if (action === 'subscription.unpay') message = 'Payment removed';
     if (action === 'subscription.save' && dialogContext?.action === 'subscription-new')
       s.tabs.subscriptions = 'Manage';
-    const selector = closeDialog();
-    render();
-    restoreDialogFocus(selector);
+    if (action === 'goal.share') message = 'Link created';
+    if (action === 'goal.unshare') message = 'Link turned off';
+    if (action === 'goal.share') {
+      // The open dialog changes in place to show the new link.
+      render();
+      showDialog('goal-share', { id: values.id });
+    } else {
+      const selector = closeDialog();
+      render();
+      restoreDialogFocus(selector);
+    }
     toast(message);
     refreshRates();
   } catch (error) {
@@ -738,6 +759,12 @@ document.addEventListener('click', (event) => {
       root.querySelector(`[data-action="${action}"]:not(:disabled)`) ||
       root.querySelector('.pager button:not(:disabled)')
     )?.focus();
+  } else if (action === 'copy-link') {
+    const input = document.querySelector('#share-link');
+    input.select();
+    navigator.clipboard
+      .writeText(input.value)
+      .then(() => toast('Link copied'), () => toast('Copy the selected link by hand.'));
   } else if (['lock', 'export', 'btc', 'resume'].includes(action)) specialAction(action, control);
   else if (action === 'budget-spin') spinBudget();
   else if (!s.spin) showDialog(action, control.dataset);

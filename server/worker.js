@@ -1,5 +1,5 @@
 import { active, budgetDay, budgetOverage, emptyBook, find, money, mutate, requireRule, today } from '../public/model.js';
-import { exportSheets, goalSheets } from '../public/report.js';
+import { exportSheets, goalSheets, sharedGoal } from '../public/report.js';
 import { bitcoin, getRates } from './rates.js';
 import { xlsx } from './xlsx.js';
 
@@ -307,12 +307,25 @@ async function handle(req, env) {
     if (['/reports', '/transactions', '/wallets', '/goals', '/investments', '/debts', '/subscriptions', '/budget', '/settings'].includes(path)) {
       return env.ASSETS.fetch(new Request(new URL('/', url), req));
     }
+    if (path.startsWith('/share/')) {
+      const page = await env.ASSETS.fetch(new Request(new URL('/', url), req));
+      const headers = new Headers(page.headers);
+      headers.set('X-Robots-Tag', 'noindex');
+      return new Response(page.body, { status: page.status, headers });
+    }
     return env.ASSETS.fetch(req);
   }
   const db = env.DB.withSession?.('first-primary') || env.DB;
   if (path === '/api/shortcut/transaction') return shortcutTransaction(req, db, env.BILLIYOND_SHORTCUT_KEY);
   if (method !== 'GET' && method !== 'HEAD' && req.headers.get('Origin') !== url.origin) return fail('Open Billiyond to make changes.', 403);
   if (path === '/api/unlock' && method === 'POST') return unlock(req, env, db);
+  const sharePath = /^\/api\/share\/(.*)$/.exec(path);
+  if (sharePath && method === 'GET') {
+    const { book } = await readBook(db);
+    const goal = book.goals.find(item => item.share && matches(item.share, sharePath[1]));
+    if (!goal) return fail('This link is no longer active. Ask the owner for a new one.', 404);
+    return json({ goal: sharedGoal(goal, book, await getRates(env, db, book, {})) });
+  }
   const user = env.LOCAL_DEMO ? { id: 'demo', expires: null } : await session(req, env, db);
   if (path === '/api/session' && method === 'GET') return json({ unlocked: Boolean(user), demo: Boolean(env.LOCAL_DEMO), expires: user?.expires || null });
   if (!user) return fail('Unlock Billiyond to continue.', 401);

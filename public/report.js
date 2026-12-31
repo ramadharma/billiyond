@@ -29,6 +29,16 @@ export function report(book, filters, rates) {
   return { entries, income, expense, net, categories, wallets, cash, asOf, valuation };
 }
 
+// What a shared link shows. Wallet names, notes, receipts, and record ids stay private.
+export function sharedGoal(goal, book, rates) {
+  const { wallet, rows, in: incoming, out, balance, assets, total, partial, percent, through } = goalStatement(goal, book, ledger(book), rates);
+  return {
+    name: goal.name, target: goal.target, due: goal.due, closed: Boolean(goal.closed), currency: wallet.currency,
+    through, total, percent, partial, in: incoming, out, balance, assets,
+    rows: rows.map(({ date, entry, other, ...amounts }) => ({ date, name: entry?.name, type: entry?.type, category: find(book.categories, entry?.category)?.name, ...amounts }))
+  };
+}
+
 export function goalSheets(goal, book, rates) {
   const statement = goalStatement(goal, book, ledger(book), rates);
   const { currency, name } = statement.wallet;

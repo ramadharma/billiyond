@@ -372,6 +372,50 @@ test('a goal ledger lists money in and out with a running balance and exports to
   assert.equal(statement().assets, 0);
 });
 
+test('a shared goal link shows one goal without a PIN and stops working when turned off', async () => {
+  const book = emptyBook();
+  wallet(book, 'secret-bank', '900000');
+  wallet(book, 'pocket', '100000');
+  wallet(book, 'other-pocket', '5000');
+  mutate(book, 'goal.save', { id: 'goal-1', name: 'Wedding', wallet: 'pocket', target: '1000000' });
+  mutate(book, 'goal.save', { id: 'goal-2', name: 'Hidden goal', wallet: 'other-pocket', target: '1000000' });
+  mutate(book, 'transaction.save', { id: 'tx-1', type: 'transfer', name: 'December savings', wallet: 'secret-bank', to: 'pocket', amount: '150000', date: second, notes: 'private note' });
+  mutate(book, 'transaction.save', { id: 'tx-2', type: 'expense', name: 'Venue', wallet: 'pocket', category: 'needs', amount: '50000', date: second });
+  const { send, unlock, env } = await fixture(book);
+  const session = await unlock();
+  const act = async (action, values = { id: 'goal-1' }) => (await (await send('book', { action, values }, session)).json()).book.goals[0].share;
+  assert.equal((await send('book', { action: 'goal.share', values: { id: 'goal-1' } })).status, 401);
+  assert.equal((await send('share/' + 'a'.repeat(64))).status, 404);
+  for (const bad of ['undefined', '', 'a']) assert.equal((await send('share/' + bad)).status, 404);
+
+  const token = await act('goal.share');
+  assert.match(token, /^[a-f0-9]{64}$/);
+  assert.equal(await act('goal.share'), token);
+  assert.equal(await act('goal.save', { id: 'goal-1', name: 'Wedding day', wallet: 'pocket', target: '1000000' }), token);
+  const res = await send('share/' + token);
+  assert.equal(res.status, 200);
+  const text = await res.text();
+  assert.doesNotMatch(text, /secret-bank|pocket|private note|Hidden|tx-1|goal-1/);
+  const { goal } = JSON.parse(text);
+  assert.deepEqual([goal.name, goal.total, goal.percent, goal.in, goal.out, goal.balance], ['Wedding day', 200_000, 20, 250_000, 50_000, 200_000]);
+  assert.deepEqual(goal.rows.map(row => [row.date, row.name, row.category, row.in, row.out, row.balance]), [
+    [day, undefined, undefined, 100_000, undefined, 100_000],
+    [second, 'December savings', undefined, 150_000, undefined, 250_000],
+    [second, 'Venue', 'Needs', undefined, 50_000, 200_000]
+  ]);
+  assert.equal((await send('book')).status, 401);
+  assert.equal((await send('share/' + token, {})).status, 401);
+
+  env.ASSETS = { fetch: async req => new Response(new URL(req.url).pathname) };
+  const page = await worker.fetch(new Request(origin + '/share/' + token), env);
+  assert.deepEqual([await page.text(), page.headers.get('X-Robots-Tag'), page.headers.get('Referrer-Policy')], ['/', 'noindex', 'no-referrer']);
+
+  assert.equal(await act('goal.unshare'), undefined);
+  assert.equal((await send('share/' + token)).status, 404);
+  assert.notEqual(await act('goal.share'), token);
+  assert.equal((await send('share/' + token)).status, 404);
+});
+
 test('investment goal uses its linked pocket and weighted-average cost survives a partial sale', () => {
   const book = emptyBook();
   wallet(book, 'invest', '2000000', 'IDR', 'Investment');

@@ -39,6 +39,8 @@ Goal menyimpan nama, target nominal dalam mata uang wallet, dan tenggat opsional
 
 Detail goal menampilkan buku kas wallet goal dari yang terlama: tanggal, keterangan, uang masuk, uang keluar, dan saldo berjalan, diikuti total dan saldo akhir. Saldo awal wallet menjadi baris pertama pada tanggalnya. Untuk pocket investasi, beli dan jual aset tercatat sebagai kas keluar dan masuk, lalu nilai aset ditambahkan di bawah saldo akhir supaya hasilnya sama dengan nilai goal. **Export Excel** mengunduh buku kas itu sebagai `.xlsx`. **Add money** membuka formulir transfer ke wallet goal, sehingga setiap setoran tercatat sebagai transaksi. Untuk goal yang sudah ditutup, buku kas berhenti di tanggal penutupan.
 
+Goal bisa dibagikan lewat **Share**. Link acaknya membuka satu halaman tanpa PIN yang hanya bisa dilihat, berisi nama goal, progres, target, dan buku kasnya dengan nama transaksi, kategori, tanggal, dan nominal. Nama wallet, catatan, bukti transaksi, dan data lain di Billiyond tidak dikirim ke halaman itu. **Stop sharing** langsung mematikan link, dan link berikutnya selalu baru. Halaman ini ditandai agar tidak masuk mesin pencari.
+
 ## Investasi
 
 ### Saham, BTC, dan produk dengan harga manual

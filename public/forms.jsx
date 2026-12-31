@@ -518,6 +518,37 @@ export function form(action, id, v, s, due, ref, changeSelectField) {
         )}
       </>
     );
+  if (kind === 'goal' && mode === 'share') {
+    if (!item) return block('Record unavailable', 'This record may have changed on another device.', 'info');
+    const privacy = (
+      <p className="muted">
+        Anyone with the link can see this goal’s name, amounts, dates, and transaction names without a PIN. Wallet
+        names, notes, and receipts stay private, and nobody can change anything.
+      </p>
+    );
+    if (!item.share) return save('Share goal', privacy, 'goal.share', { submit: 'Create link' });
+    const url = location.origin + '/share/' + item.share;
+    return skel(
+      'Share goal',
+      <>
+        <Field className="field">
+          <FieldLabel htmlFor="share-link">Link</FieldLabel>
+          <Input id="share-link" value={url} readOnly />
+        </Field>
+        {privacy}
+        <div className="actions">
+          <Button asChild variant="outline" className="btn small">
+            <a href={url} target="_blank" rel="noopener">Open page</a>
+          </Button>
+        </div>
+      </>,
+      {
+        cancel: 'Close',
+        side: deleteBtn('Stop sharing', 'goal-unshare', id),
+        primary: btn('Copy link', 'copy-link', { classes: 'primary' })
+      }
+    );
+  }
   if (kind === 'goal') {
     if (!wallet) return block('Add goal', 'Add or free up a wallet to use for this goal.', 'goals');
     const available = (w) => !active(book.goals).some((g) => g.id !== item?.id && g.wallet === w.id);
@@ -756,66 +787,60 @@ export function form(action, id, v, s, due, ref, changeSelectField) {
   return skel('Record', <p>Choose an available action.</p>, { cancel: 'Close' });
 }
 
-function ledgerTable(statement, book) {
+export function ledgerTable({ rows, ...statement }) {
+  const text = (value) => (value == null ? '' : plainAmount(value, statement.currency));
+  // Every amount column takes the width of the longest amount in the table.
+  const longest = Math.max(
+    ...[statement.in, statement.out, statement.total, statement.assets, ...rows.map((row) => row.balance), 0]
+      .map((value) => text(value).length)
+  );
   const cell = (value, className = '') => (
-    <TableCell className={`ledger-amount ${className}`}>
-      {value == null ? '' : <bdi>{plainAmount(value, statement.wallet.currency)}</bdi>}
+    <TableCell role="cell" className={`ledger-amount ${className}`}>
+      <bdi>{text(value)}</bdi>
     </TableCell>
   );
   const closing = (label, value) => (
-    <TableRow>
-      <TableCell className="ledger-date" />
-      <TableHead scope="row" colSpan={3}>{label}</TableHead>
+    <TableRow role="row" className="ledger-closing">
+      <TableCell role="cell" className="ledger-date" />
+      <TableHead role="rowheader" scope="row" colSpan={3}>{label}</TableHead>
       {cell(value)}
     </TableRow>
   );
+  // Roles keep the table readable to screen readers where a narrow card lays the rows out as a grid.
   return (
-    <Table className="table ledger">
-      <TableHeader>
-        <TableRow>
-          <TableHead className="ledger-date" scope="col">Date</TableHead>
-          <TableHead scope="col">Description</TableHead>
+    <Table role="table" className="table ledger" style={{ '--amount-chars': longest }}>
+      <TableHeader role="rowgroup">
+        <TableRow role="row">
+          <TableHead role="columnheader" className="ledger-date" scope="col">Date</TableHead>
+          <TableHead role="columnheader" className="ledger-name" scope="col">Description</TableHead>
           {['In', 'Out', 'Balance'].map((label) => (
-            <TableHead key={label} className="ledger-amount" scope="col">{label}</TableHead>
+            <TableHead role="columnheader" key={label} className="ledger-amount" scope="col">{label}</TableHead>
           ))}
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {statement.rows.map(({ date, entry, other, balance, ...row }) => {
-          if (!entry)
-            return (
-              <TableRow key="opening">
-                <TableCell className="ledger-date">{dateText(date)}</TableCell>
-                <TableCell className="ledger-name">
-                  Opening balance
-                  <span className="subtle ledger-day">{dateText(date)}</span>
-                </TableCell>
-                {cell(row.in, 'positive')}
-                {cell(row.out)}
-                {cell(balance)}
-              </TableRow>
-            );
-          const [action, id] = transactionLink(entry);
+      <TableBody role="rowgroup">
+        {rows.map(({ date, name = 'Opening balance', type, category, detail, link, balance, ...row }, index) => {
+          const note = detail || category || typeNames[type];
           return (
-            <TableRow className="record-row" key={entry.id}>
-              <TableCell className="ledger-date">{dateText(date)}</TableCell>
-              <TableCell className="ledger-name">
-                <Button
-                  variant="ghost"
-                  type="button"
-                  className="row-link"
-                  data-action={action}
-                  data-id={id}
-                  aria-haspopup="dialog"
-                >
-                  {entry.name}
-                </Button>
+            <TableRow role="row" className={link ? 'record-row' : ''} key={index}>
+              <TableCell role="cell" className="ledger-date">{dateText(date)}</TableCell>
+              <TableCell role="cell" className="ledger-name">
+                {link ? (
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    className="row-link"
+                    data-action={link[0]}
+                    data-id={link[1]}
+                    aria-haspopup="dialog"
+                  >
+                    {name}
+                  </Button>
+                ) : (
+                  <span className="ledger-title">{name}</span>
+                )}
                 <span className="subtle ledger-day">{dateText(date)}</span>
-                <span className="subtle">
-                  {other
-                    ? (row.in ? 'From ' : 'To ') + other.name
-                    : find(book.categories, entry.category)?.name || typeNames[entry.type]}
-                </span>
+                {note && <span className="subtle">{note}</span>}
               </TableCell>
               {cell(row.in, 'positive')}
               {cell(row.out)}
@@ -824,10 +849,10 @@ function ledgerTable(statement, book) {
           );
         })}
       </TableBody>
-      <TableFooter>
-        <TableRow>
-          <TableCell className="ledger-date" />
-          <TableHead scope="row">Total</TableHead>
+      <TableFooter role="rowgroup">
+        <TableRow role="row">
+          <TableCell role="cell" className="ledger-date" />
+          <TableHead role="rowheader" className="ledger-name" scope="row">Total</TableHead>
           {cell(statement.in)}
           {cell(statement.out)}
           {cell()}
@@ -972,16 +997,27 @@ export function details(action, id, s) {
             ['Wallet', w.name],
             ['Target date', dateText(item.due)]
           ])}
-          {!item.closed && (
-            <div className="actions">
-              {edit('goal-edit', id)}
-              {btn('Add money', 'transaction-new', { glyph: 'plus', classes: 'small', data: { 'data-ref': id } })}
-            </div>
-          )}
+          <div className="actions">
+            {!item.closed && edit('goal-edit', id)}
+            {!item.closed &&
+              btn('Add money', 'transaction-new', { glyph: 'plus', classes: 'small', data: { 'data-ref': id } })}
+            {itemBtn(item.share ? 'Manage link' : 'Share', 'goal-share', id, 'share')}
+          </div>
           {collection(
             'Cash ledger · ' + w.currency,
             statement.rows.length
-              ? ledgerTable(statement, book)
+              ? ledgerTable({
+                  ...statement,
+                  currency: w.currency,
+                  rows: statement.rows.map(({ entry, other, ...row }) => ({
+                    ...row,
+                    name: entry?.name,
+                    type: entry?.type,
+                    category: find(book.categories, entry?.category)?.name,
+                    detail: other && (row.in ? 'From ' : 'To ') + other.name,
+                    link: entry && transactionLink(entry)
+                  }))
+                })
               : empty('No money in yet', 'Money in and out of this goal appears here by date.', 'goals'),
             {
               heading: 'h3',
@@ -1167,6 +1203,11 @@ export function confirmation(action, id, due, ref, s) {
       'Change category status?',
       'Archived categories stay on past transactions.',
       'category.archive'
+    ],
+    'goal-unshare': [
+      'Stop sharing?',
+      'The current link stops working right away. You can create a new link later.',
+      'goal.unshare'
     ],
     'goal-close': [
       'Close goal?',
