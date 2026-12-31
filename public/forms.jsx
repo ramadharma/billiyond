@@ -4,6 +4,7 @@ import { Alert } from '@/components/ui/alert';
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import {
   active,
@@ -15,10 +16,10 @@ import {
   currencies,
   debtSummary,
   find,
-  goalDeposits,
-  goalSummary,
+  goalStatement,
   incomingTypes,
   inputAmount,
+  plainAmount,
   position,
   projectSummary,
   today,
@@ -755,6 +756,90 @@ export function form(action, id, v, s, due, ref, changeSelectField) {
   return skel('Record', <p>Choose an available action.</p>, { cancel: 'Close' });
 }
 
+function ledgerTable(statement, book) {
+  const cell = (value, className = '') => (
+    <TableCell className={`ledger-amount ${className}`}>
+      {value == null ? '' : <bdi>{plainAmount(value, statement.wallet.currency)}</bdi>}
+    </TableCell>
+  );
+  const closing = (label, value) => (
+    <TableRow>
+      <TableCell className="ledger-date" />
+      <TableHead scope="row" colSpan={3}>{label}</TableHead>
+      {cell(value)}
+    </TableRow>
+  );
+  return (
+    <Table className="table ledger">
+      <TableHeader>
+        <TableRow>
+          <TableHead className="ledger-date" scope="col">Date</TableHead>
+          <TableHead scope="col">Description</TableHead>
+          {['In', 'Out', 'Balance'].map((label) => (
+            <TableHead key={label} className="ledger-amount" scope="col">{label}</TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {statement.rows.map(({ date, entry, other, balance, ...row }) => {
+          if (!entry)
+            return (
+              <TableRow key="opening">
+                <TableCell className="ledger-date">{dateText(date)}</TableCell>
+                <TableCell className="ledger-name">
+                  Opening balance
+                  <span className="subtle ledger-day">{dateText(date)}</span>
+                </TableCell>
+                {cell(row.in, 'positive')}
+                {cell(row.out)}
+                {cell(balance)}
+              </TableRow>
+            );
+          const [action, id] = transactionLink(entry);
+          return (
+            <TableRow className="record-row" key={entry.id}>
+              <TableCell className="ledger-date">{dateText(date)}</TableCell>
+              <TableCell className="ledger-name">
+                <Button
+                  variant="ghost"
+                  type="button"
+                  className="row-link"
+                  data-action={action}
+                  data-id={id}
+                  aria-haspopup="dialog"
+                >
+                  {entry.name}
+                </Button>
+                <span className="subtle ledger-day">{dateText(date)}</span>
+                <span className="subtle">
+                  {other
+                    ? (row.in ? 'From ' : 'To ') + other.name
+                    : find(book.categories, entry.category)?.name || typeNames[entry.type]}
+                </span>
+              </TableCell>
+              {cell(row.in, 'positive')}
+              {cell(row.out)}
+              {cell(balance)}
+            </TableRow>
+          );
+        })}
+      </TableBody>
+      <TableFooter>
+        <TableRow>
+          <TableCell className="ledger-date" />
+          <TableHead scope="row">Total</TableHead>
+          {cell(statement.in)}
+          {cell(statement.out)}
+          {cell()}
+        </TableRow>
+        {closing('Closing balance', statement.balance)}
+        {statement.assets ? closing(statement.partial ? 'Assets held (some prices missing)' : 'Assets held', statement.assets) : null}
+        {statement.assets ? closing('Goal value', statement.total) : null}
+      </TableFooter>
+    </Table>
+  );
+}
+
 export function details(action, id, s) {
   const { book, entries } = s;
   const [kind] = action.split('-');
@@ -875,40 +960,39 @@ export function details(action, id, s) {
     );
   }
   if (kind === 'goal') {
-    const summary = goalSummary(item, book, entries, s.rates);
-    const rows = goalDeposits(item, book, entries).map(({ date, amount, currency, entry }) => {
-      const source = !entry
-        ? ['Opening balance']
-        : [entry.name, entry.type === 'transfer' ? 'From ' + find(book.wallets, entry.wallet).name : typeNames[entry.type]];
-      return historyRow(
-        [dateText(date), ...source].join(' · '),
-        <>+{m(amount, currency)}</>,
-        entry && control('View', ...transactionLink(entry))
-      );
-    });
-    return detail(
-      item.name,
-      <>
-        {detailCard('Goal details', [
-          ['Saved', <>{m(summary.total)} · {summary.percent}%</>],
-          ['Target', m(item.target)],
-          ['Wallet', w.name],
-          ['Target date', dateText(item.due)]
-        ])}
-        {!item.closed && (
-          <div className="actions">
-            {edit('goal-edit', id)}
-            {btn('Add money', 'transaction-new', { glyph: 'plus', classes: 'small', data: { 'data-ref': id } })}
-          </div>
-        )}
-        {collection(
-          'Money in',
-          rows.length ? cardList(rows) : empty('No money in yet', 'Money added to this goal appears here by date.', 'goals'),
-          { heading: 'h3', glyph: 'income' }
-        )}
-      </>,
-      item.closed ? '' : deleteBtn('Close goal', 'goal-close', id)
-    );
+    const statement = goalStatement(item, book, entries, s.rates);
+    return {
+      wide: true,
+      ...detail(
+        item.name,
+        <>
+          {detailCard('Goal details', [
+            ['Saved', <>{m(statement.total)} · {statement.percent}%</>],
+            ['Target', m(item.target)],
+            ['Wallet', w.name],
+            ['Target date', dateText(item.due)]
+          ])}
+          {!item.closed && (
+            <div className="actions">
+              {edit('goal-edit', id)}
+              {btn('Add money', 'transaction-new', { glyph: 'plus', classes: 'small', data: { 'data-ref': id } })}
+            </div>
+          )}
+          {collection(
+            'Cash ledger · ' + w.currency,
+            statement.rows.length
+              ? ledgerTable(statement, book)
+              : empty('No money in yet', 'Money in and out of this goal appears here by date.', 'goals'),
+            {
+              heading: 'h3',
+              glyph: 'transactions',
+              action: statement.rows.length ? itemBtn('Export Excel', 'export', id, 'download') : undefined
+            }
+          )}
+        </>,
+        item.closed ? '' : deleteBtn('Close goal', 'goal-close', id)
+      )
+    };
   }
   if (kind === 'debt') {
     const summary = debtSummary(item);

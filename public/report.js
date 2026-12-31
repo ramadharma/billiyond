@@ -1,4 +1,4 @@
-import { balance, bills, debtSummary, exchange, find, goalSummary, ledger, major, position, projectSummary, totalMoney, today } from './model.js';
+import { balance, bills, debtSummary, digits, exchange, find, goalStatement, goalSummary, ledger, major, position, projectSummary, totalMoney, today } from './model.js';
 
 export function selectEntries(entries, all = {}) {
   const { start, end, query, kind, wallet, category } = all;
@@ -27,6 +27,27 @@ export function report(book, filters, rates) {
   const cash = totalMoney(wallets.map(w => ({ amount: w.balance, currency: w.currency, date: asOf })), currency, rates);
   const valuation = book.assets.map(asset => ({ asset, ...position(asset, book.prices) }));
   return { entries, income, expense, net, categories, wallets, cash, asOf, valuation };
+}
+
+export function goalSheets(goal, book, rates) {
+  const statement = goalStatement(goal, book, ledger(book), rates);
+  const { currency, name } = statement.wallet;
+  const bold = value => ({ value, bold: true });
+  const cash = (n, strong) => n == null ? null : { value: major(n, currency), digits: digits(currency), bold: strong };
+  const closing = (label, n) => [null, bold(label), null, null, null, null, null, cash(n, true)];
+  return {
+    'Cash ledger': [
+      [bold(goal.name)],
+      ['Wallet', name], ['Currency', currency], ['Target', cash(goal.target)], ['Target date', goal.due], ['As of', statement.through], [],
+      ['Date', 'Description', 'Type', 'Category', 'From / to wallet', 'Money in', 'Money out', 'Balance'].map(bold),
+      ...statement.rows.map(({ date, entry, other, balance, ...row }) => [
+        date, entry?.name || 'Opening balance', entry?.type || 'opening balance', find(book.categories, entry?.category)?.name, other?.name, cash(row.in), cash(row.out), cash(balance)
+      ]),
+      [null, bold('Total'), null, null, null, cash(statement.in, true), cash(statement.out, true)],
+      closing('Closing balance', statement.balance),
+      ...(statement.assets ? [closing(statement.partial ? 'Assets held (some prices missing)' : 'Assets held', statement.assets), closing('Goal value', statement.total)] : [])
+    ]
+  };
 }
 
 export function exportSheets(book, filters, rates) {

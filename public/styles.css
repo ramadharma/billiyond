@@ -551,6 +551,26 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
   .table:not(.table-compact) th.cell-amount, .table.table-editable th.cell-amount { padding-inline-end: var(--card-inset); }
 }
 
+/* Amounts keep their width. In a narrow card the date moves under the description. */
+.table.ledger { table-layout: auto; font-variant-numeric: tabular-nums; }
+.ledger td, .ledger tfoot th { vertical-align: top; }
+.ledger :is(.ledger-date, .ledger-amount) { white-space: nowrap; }
+.ledger td.ledger-date { color: var(--muted-foreground); }
+.ledger .ledger-name { width: 100%; min-width: 96px; white-space: normal; overflow-wrap: anywhere; }
+.ledger .ledger-name .subtle { display: block; }
+.ledger .ledger-name .ledger-day { display: none; }
+.ledger .ledger-amount { text-align: end; }
+.ledger tfoot { background: var(--card); }
+.ledger tfoot :is(th, td) { height: auto; color: var(--foreground); font-size: 13px; font-weight: 500; }
+.ledger tfoot tr:first-child > * { border-block-start: 1px solid var(--input); }
+.ledger tfoot tr:last-child > * { border-block-end: 0; }
+@container collection (width < 500px) {
+  .ledger .ledger-date { display: none; }
+  .ledger .ledger-name .ledger-day { display: block; }
+  .ledger tr > :nth-child(2) { padding-inline-start: var(--card-inset); }
+  .ledger :is(th, td) { padding-inline: 4px; font-size: 12px; }
+  .ledger tfoot :is(th, td) { font-size: 12px; }
+}
 .controls, .table-toolbar, .toolbar-actions { display: flex; align-items: end; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
 .table-toolbar { justify-content: space-between; align-items: center; }
 .toolbar-actions { margin: 0; align-items: center; flex-wrap: nowrap; }
@@ -632,6 +652,9 @@ textarea { min-height: 78px; resize: vertical; }
   max-width: none;
   height: auto;
   max-height: none;
+}
+@media (min-width: 768px) {
+  .billiyond-dialog.sheet.wide { width: min(calc(100% - 24px), 720px); }
 }
 [data-slot="sheet-overlay"] {
   --sheet-scrim: rgb(0 0 0 / .12);

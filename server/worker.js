@@ -1,5 +1,5 @@
 import { active, budgetDay, budgetOverage, emptyBook, find, money, mutate, requireRule, today } from '../public/model.js';
-import { exportSheets } from '../public/report.js';
+import { exportSheets, goalSheets } from '../public/report.js';
 import { bitcoin, getRates } from './rates.js';
 import { xlsx } from './xlsx.js';
 
@@ -346,12 +346,15 @@ async function handle(req, env) {
   if ((path === '/api/rates' || path === '/api/export') && method === 'GET') {
     const { book } = await readBook(db);
     const filters = reportFilters(url.searchParams);
-    const rates = await getRates(env, db, book, { ...filters, historical: path === '/api/export' || filters.historical });
+    const goalId = path === '/api/export' && url.searchParams.get('goal');
+    const goal = goalId && find(book.goals, goalId);
+    requireRule(!goalId || goal, 'This goal no longer exists.');
+    const rates = await getRates(env, db, book, { ...filters, historical: (path === '/api/export' && !goal) || filters.historical });
     if (path === '/api/rates') return json({ rates });
     await bitcoin(env, db, book);
-    const body = xlsx(exportSheets(book, filters, rates));
+    const body = xlsx(goal ? goalSheets(goal, book, rates) : exportSheets(book, filters, rates));
     return new Response(body, {
-      headers: { ...noStore, 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="billiyond-${filters.start || 'all'}-to-${filters.end || today()}.xlsx"` }
+      headers: { ...noStore, 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="billiyond-${goal ? 'goal' : filters.start || 'all'}-to-${filters.end || today()}.xlsx"` }
     });
   }
   const receiptPath = /^\/api\/receipts\/([a-zA-Z0-9-]{1,80})$/.exec(path);

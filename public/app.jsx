@@ -398,7 +398,7 @@ function renderDialog(model, open, confirm, focusOnClose) {
       >
         <Content
           id="dialog"
-          className={`billiyond-dialog ${confirm ? 'confirmation' : 'sheet'}`}
+          className={`billiyond-dialog ${confirm ? 'confirmation' : 'sheet'}${model.wide ? ' wide' : ''}`}
           {...(!confirm
             ? { side: s.phone ? 'bottom' : 'right', showCloseButton: false, 'aria-describedby': undefined }
             : {})}
@@ -674,11 +674,14 @@ async function specialAction(action, control) {
       toast(message);
     }
     if (action === 'export') {
-      const blob = await api('export?' + queryString(s.filters), undefined, 'blob');
+      const goal = find(s.book.goals, control.dataset.id);
+      const blob = await api('export?' + queryString(goal ? { goal: goal.id } : s.filters), undefined, 'blob');
       const a = document.createElement('a');
       const file = URL.createObjectURL(blob);
       a.href = file;
-      a.download = 'billiyond-' + (s.filters.start || 'all') + '-to-' + (s.filters.end || today()) + '.xlsx';
+      a.download = goal
+        ? goal.name.replace(/[\\/:*?"<>|\s]+/g, ' ').trim() + ' ' + (goal.closed || today()) + '.xlsx'
+        : 'billiyond-' + (s.filters.start || 'all') + '-to-' + (s.filters.end || today()) + '.xlsx';
       a.click();
       setTimeout(() => URL.revokeObjectURL(file), 2000);
     }

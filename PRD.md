@@ -37,7 +37,7 @@ Satu goal ditautkan ke satu wallet khusus, dan satu wallet hanya bisa dipakai ol
 
 Goal menyimpan nama, target nominal dalam mata uang wallet, dan tenggat opsional. Untuk pocket tunai, progres mengikuti saldo wallet. Untuk pocket berisi investasi, progres memakai saldo tunai ditambah nilai posisi yang ditautkan ke pocket itu. Billiyond menampilkan waktu valuasi dan menandai progres sebagai perkiraan jika harga sudah lama, atau parsial jika ada posisi yang belum punya harga. Setoran, penarikan, dan perubahan harga bisa memengaruhi progres. Menutup goal tetap menyimpan histori wallet.
 
-Detail goal menampilkan setiap uang yang masuk ke pocket itu beserta tanggal, nominal, dan asalnya, termasuk saldo awal wallet. Jual beli aset di dalam pocket yang sama tidak dihitung sebagai uang masuk. **Add money** membuka formulir transfer ke wallet goal, sehingga setiap setoran tercatat sebagai transaksi. Untuk goal yang sudah ditutup, daftar berhenti di tanggal penutupan.
+Detail goal menampilkan buku kas wallet goal dari yang terlama: tanggal, keterangan, uang masuk, uang keluar, dan saldo berjalan, diikuti total dan saldo akhir. Saldo awal wallet menjadi baris pertama pada tanggalnya. Untuk pocket investasi, beli dan jual aset tercatat sebagai kas keluar dan masuk, lalu nilai aset ditambahkan di bawah saldo akhir supaya hasilnya sama dengan nilai goal. **Export Excel** mengunduh buku kas itu sebagai `.xlsx`. **Add money** membuka formulir transfer ke wallet goal, sehingga setiap setoran tercatat sebagai transaksi. Untuk goal yang sudah ditutup, buku kas berhenti di tanggal penutupan.
 
 ## Investasi
 

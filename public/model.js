@@ -34,6 +34,9 @@ export function money(value, currency = 'IDR', compact = false) {
   if (compact && Math.abs(major(value, currency)) >= 100_000) Object.assign(options, { notation: 'compact', maximumFractionDigits: 2 });
   return new Intl.NumberFormat(currency === 'IDR' ? 'en-ID' : 'en', options).format(major(value, currency));
 }
+// The amount without its currency, for tables that name the currency once.
+export const plainAmount = (value, currency) =>
+  new Intl.NumberFormat(currency === 'IDR' ? 'en-ID' : 'en', { maximumFractionDigits: digits(currency) }).format(major(value, currency));
 
 const scale = 10n ** 16n;
 const rounded = (num, den) => {
@@ -260,23 +263,29 @@ export function goalSummary(goal, book, entries, rates) {
   const stale = held.some(pos => pos.price && pos.price.date.slice(0, 10) < shiftDay(today(), pos.asset.type === 'btc' ? -1 : -7));
   return { wallet, ...sum, percent: Math.floor((sum.total || 0) / goal.target * 100), date: dates[0], stale };
 }
-// Money that entered a goal's pocket, newest first. A closed goal stops at its closing date.
-export function goalDeposits(goal, book, entries) {
+// A goal's cash ledger, oldest first: money in, money out, and the balance after each movement.
+// Assets in the same wallet are added after the closing balance. A closed goal stops at its closing date.
+export function goalStatement(goal, book, entries, rates) {
   const wallet = find(book.wallets, goal.wallet);
-  const entered = entry => {
-    if (entry.type === 'transfer') return entry.to === wallet.id;
-    const paidHere = entry.wallet === wallet.id;
-    if (entry.group !== 'asset') return paidHere && incomingTypes.includes(entry.type);
-    // Trading an asset kept in the same pocket only turns cash into units or back.
-    const heldHere = find(book.assets, entry.source).wallet === wallet.id;
-    return heldHere !== paidHere && (entry.type === 'asset purchase') === heldHere;
-  };
-  const deposits = entries.filter(entered).map(entry => ({
-    date: entry.date, entry, amount: entry.type === 'transfer' ? entry.received : entry.amount,
-    currency: entry.type === 'transfer' ? wallet.currency : find(book.wallets, entry.wallet).currency
-  }));
-  if (wallet.opening > 0) deposits.push({ date: wallet.date, amount: wallet.opening, currency: wallet.currency });
-  return deposits.filter(deposit => deposit.date <= (goal.closed || today())).sort((a, b) => b.date.localeCompare(a.date));
+  const through = goal.closed || today();
+  // A transfer fee also names the receiving wallet, but only the transfer itself moves money there.
+  const received = entry => entry.type === 'transfer' && entry.to === wallet.id;
+  const moves = entries.filter(entry => entry.wallet === wallet.id || received(entry))
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+    .map(entry => ({
+      date: entry.date, entry, other: entry.type === 'transfer' ? find(book.wallets, received(entry) ? entry.wallet : entry.to) : undefined,
+      change: received(entry) ? entry.received : incomingTypes.includes(entry.type) ? entry.amount : -entry.amount
+    }));
+  if (wallet.opening) moves.unshift({ date: wallet.date, change: wallet.opening });
+  const total = { in: 0, out: 0 };
+  const rows = moves.filter(move => move.date <= through).sort((a, b) => a.date.localeCompare(b.date)).map(({ change, ...move }) => {
+    const side = change > 0 ? 'in' : 'out';
+    total[side] += Math.abs(change);
+    return { ...move, [side]: Math.abs(change), balance: total.in - total.out };
+  });
+  const balance = total.in - total.out;
+  const summary = goalSummary(goal, book, entries, rates);
+  return { ...summary, rows, in: total.in, out: total.out, balance, through, assets: goal.closed ? 0 : summary.total - balance };
 }
 
 const name = (value, label = 'Name', optional = false) => {

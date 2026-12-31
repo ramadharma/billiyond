@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../server/worker.js';
-import { emptyBook, ledger, mutate, balance, bills, budgetDay, budgetOverage, budgetWeek, position, debtSummary, goalDeposits, goalSummary, projectSummary, shiftDay, today, weekStart } from '../public/model.js';
-import { report, exportSheets } from '../public/report.js';
+import { emptyBook, find, ledger, mutate, balance, bills, budgetDay, budgetOverage, budgetWeek, position, debtSummary, goalStatement, goalSummary, projectSummary, shiftDay, today, weekStart } from '../public/model.js';
+import { report, exportSheets, goalSheets } from '../public/report.js';
 import { localDB } from './local-db.js';
 
 const day = '2026-01-31';
@@ -320,7 +320,7 @@ test('deleting a debt or receivable keeps its wallet movements and their types',
   assert.equal(balance(saved.wallets[0], ledger(saved)), total + 150_000);
 });
 
-test('a goal lists the money that entered its pocket by date', () => {
+test('a goal ledger lists money in and out with a running balance and exports to a spreadsheet', async () => {
   const book = emptyBook();
   wallet(book, 'main', '9000000');
   wallet(book, 'pocket', '500000', 'IDR', 'Investment');
@@ -330,29 +330,46 @@ test('a goal lists the money that entered its pocket by date', () => {
   add('top-up', '2026-02-03', { type: 'transfer', to: 'pocket', amount: '200000', fee: '2500' });
   add('exchange', '2026-02-05', { type: 'transfer', wallet: 'usd', to: 'pocket', amount: '10', received: '160000' });
   add('gift', '2026-02-04', { type: 'income', wallet: 'pocket', category: 'other-income', amount: '50000' });
-  add('withdrawal', '2026-02-06', { type: 'transfer', wallet: 'pocket', to: 'main', amount: '10000' });
+  add('withdrawal', '2026-02-06', { type: 'transfer', wallet: 'pocket', to: 'main', amount: '10000', fee: '1000' });
   add('snack', '2026-02-06', { type: 'expense', wallet: 'pocket', category: 'food', amount: '5000' });
   add('salary', '2026-02-06', { type: 'income', category: 'salary', amount: '70000' });
   add('scheduled', shiftDay(today(), 1), { type: 'transfer', to: 'pocket', amount: '1000' });
-  const asset = (id, held) => mutate(book, 'asset.save', { id, type: 'stock', name: id, symbol: id, wallet: held, currency: 'IDR', date: day, quantity: '9', cost: '900' });
-  wallet(book, 'broker', '0', 'IDR', 'Investment');
-  asset('inside', 'pocket');
-  asset('outside', 'broker');
-  const trade = (id, key, kind, paid, date) => mutate(book, 'asset.trade', { id, trade: key, kind, quantity: '1', price: '30000', date, wallet: paid });
-  trade('inside', 'a', 'buy', 'pocket', '2026-02-07');
-  trade('inside', 'b', 'sell', 'pocket', '2026-02-07');
-  trade('inside', 'c', 'sell', 'main', '2026-02-07');
-  trade('outside', 'd', 'buy', 'pocket', '2026-02-07');
-  trade('inside', 'e', 'buy', 'main', '2026-02-08');
-  trade('outside', 'f', 'sell', 'pocket', '2026-02-09');
-  const rows = () => goalDeposits(book.goals[0], book, ledger(book)).map(item => [item.date, item.entry?.id, item.amount, item.currency]);
+  mutate(book, 'asset.save', { id: 'fund', type: 'fund', name: 'Fund', symbol: 'FUND', wallet: 'pocket', currency: 'IDR', date: day, quantity: '0', cost: '0' });
+  mutate(book, 'asset.trade', { id: 'fund', trade: 'buy', kind: 'buy', quantity: '10', price: '30000', date: '2026-02-07', wallet: 'pocket' });
+  mutate(book, 'price.save', { id: 'fund', price: '35000', date: '2026-02-08' });
+  const statement = () => goalStatement(book.goals[0], book, ledger(book), {});
+  const rows = () => statement().rows.map(row => [row.date, row.entry?.id, row.in, row.out, row.balance]);
   const expected = [
-    ['2026-02-09', 'f', 30_000, 'IDR'], ['2026-02-08', 'e', 30_000, 'IDR'], ['2026-02-05', 'exchange', 160_000, 'IDR'],
-    ['2026-02-04', 'gift', 50_000, 'IDR'], ['2026-02-03', 'top-up', 200_000, 'IDR'], [day, undefined, 500_000, 'IDR']
+    [day, undefined, 500_000, undefined, 500_000],
+    ['2026-02-03', 'top-up', 200_000, undefined, 700_000],
+    ['2026-02-04', 'gift', 50_000, undefined, 750_000],
+    ['2026-02-05', 'exchange', 160_000, undefined, 910_000],
+    ['2026-02-06', 'withdrawal', undefined, 10_000, 900_000],
+    ['2026-02-06', 'withdrawal-fee', undefined, 1_000, 899_000],
+    ['2026-02-06', 'snack', undefined, 5_000, 894_000],
+    ['2026-02-07', 'buy', undefined, 300_000, 594_000]
   ];
   assert.deepEqual(rows(), expected);
+  const { in: incoming, out, balance: closing, assets, total } = statement();
+  assert.deepEqual([incoming, out, closing, assets, total], [910_000, 316_000, 594_000, 350_000, 944_000]);
+  assert.equal(closing, balance(find(book.wallets, 'pocket'), ledger(book)));
+
+  const sheet = goalSheets(book.goals[0], book, {})['Cash ledger'].map(row => row.map(cell => cell?.value ?? cell));
+  const top = sheet.findIndex(row => row[0] === 'Date');
+  assert.deepEqual(sheet[top + 2], ['2026-02-03', 'top-up', 'transfer', undefined, 'main', 200_000, null, 700_000]);
+  assert.deepEqual(sheet.slice(-4).map(row => [row[1], ...row.slice(5)]), [
+    ['Total', 910_000, 316_000], ['Closing balance', null, null, 594_000], ['Assets held', null, null, 350_000], ['Goal value', null, null, 944_000]
+  ]);
+  const { send, unlock } = await fixture(book);
+  const session = await unlock();
+  const file = new TextDecoder().decode(await (await send('export?goal=goal', undefined, session)).arrayBuffer());
+  assert.match(file, /<sheet name="Cash ledger"/);
+  assert.match(file, /s="4"><v>594000<\/v>/);
+  assert.equal((await send('export?goal=missing', undefined, session)).status, 400);
+
   book.goals[0].closed = '2026-02-04';
-  assert.deepEqual(rows(), expected.slice(3));
+  assert.deepEqual(rows(), expected.slice(0, 3));
+  assert.equal(statement().assets, 0);
 });
 
 test('investment goal uses its linked pocket and weighted-average cost survives a partial sale', () => {
