@@ -349,8 +349,7 @@ export function mutate(book, action, values) {
       if (spin && !spin.cancelled) return;
       const { available, options } = budgetDay(book, day);
       requireRule(available > 0, 'This week’s budget is used up. It resets on Monday.');
-      // A cancelled spin keeps its result, so cancelling is not a way to spin again.
-      const amount = spin && spin.amount <= available ? spin.amount : options.length ? options[Math.floor(Math.random() * options.length)] : available;
+      const amount = options.length ? options[Math.floor(Math.random() * options.length)] : available;
       replace(book.spins, { id: day, amount });
       return;
     }

@@ -63,7 +63,7 @@ Saat proyek ditutup, hitung untung/rugi final sebagai total dana yang kembali di
 
 - Jatah default Rp350.000 per minggu, Senin sampai Minggu waktu Jakarta. Sisa jatah tidak dibawa ke minggu berikutnya. Jatah dan angka wheel bisa diubah dan berlaku mulai minggu berjalan. Minggu yang sudah lewat memakai jatah lamanya.
 - **Spin** memilih batas hari itu dari angka wheel yang masih muat di sisa jatah, dengan peluang yang sama. Jika semua angka wheel melebihi sisa jatah, batas hari itu sebesar sisa jatah. Jika jatah habis, Spin tersedia lagi hari Senin.
-- Satu hari punya satu hasil spin di semua perangkat. Membatalkan spin mengembalikan jatah, dan spin ulang di hari yang sama memberi angka yang sama selama masih muat di sisa jatah.
+- Satu hari punya satu hasil spin di semua perangkat. Membatalkan spin mengembalikan jatah, dan spin ulang di hari yang sama mengacak lagi dari awal, jadi hasilnya bisa berbeda atau kebetulan sama.
 - Spin tidak membuat transaksi atau mengubah saldo wallet. Pengeluaran dari wallet IDR masuk budget jika switch **Date budget** dinyalakan. Switch mati secara default dan tersedia di semua kategori pengeluaran.
 - Setiap hari memotong jatah sebesar yang lebih besar antara hasil spin dan belanja budget hari itu. Transaksi yang melewati batas tetap tersimpan dan menampilkan peringatan.
 - Halaman Date budget menampilkan jatah, hasil spin, belanja, sisa untuk ditabung (jatah dikurangi belanja), rincian harian, dan transaksi setiap minggu.

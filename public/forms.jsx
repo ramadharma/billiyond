@@ -1002,7 +1002,7 @@ export function confirmation(action, id, due, ref, s) {
     ],
     'budget-unspin': [
       'Undo spin?',
-      'Today’s limit goes back to this week’s budget. Spinning again today gives the same amount.',
+      'Today’s limit goes back to this week’s budget. You can spin again for a new random amount.',
       'budget.unspin'
     ],
     'transaction-delete': [

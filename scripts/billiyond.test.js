@@ -194,7 +194,7 @@ test('date budget reserves the larger of spin and spending, resets on Monday, an
   assert.equal(exportSheets(book, { start: '2026-02-03', end: '2026-02-03' }, {}).Transactions[1].at(-1), 'Yes');
 });
 
-test('a day has one spin across devices, cancelling keeps its result, and shortcuts can join the budget', async () => {
+test('a day has one spin across devices, cancelling allows a new random spin, and shortcuts can join the budget', async t => {
   const book = emptyBook();
   wallet(book, 'bca');
   const { send, unlock, env } = await fixture(book);
@@ -212,17 +212,22 @@ test('a day has one spin across devices, cancelling keeps its result, and shortc
   assert.deepEqual(await question(), { Expense: 'no', Income: 'no' });
 
   const results = await Promise.all([act('budget.spin'), act('budget.spin')]);
-  const { spin } = budgetDay(results[0].book);
-  assert.ok([50_000, 60_000, 75_000, 90_000, 100_000].includes(spin));
+  const wheel = [50_000, 60_000, 75_000, 90_000, 100_000];
+  let { spin } = budgetDay(results[0].book);
+  assert.ok(wheel.includes(spin));
   assert.equal(budgetDay(results[1].book).spin, spin);
   assert.deepEqual(await question(), { Expense: 'yes', Income: 'no' });
   const cancelled = (await act('budget.unspin')).book;
   assert.equal(budgetDay(cancelled).spin, null);
   assert.equal(budgetWeek(cancelled).remaining, 350_000);
-  for (let i = 0; i < 5; i++) {
-    assert.equal(budgetDay((await act('budget.spin')).book).spin, spin);
-    if (i < 4) await act('budget.unspin');
+  const random = t.mock.method(Math, 'random');
+  for (const [index, amount] of wheel.entries()) {
+    if (index) await act('budget.unspin');
+    random.mock.mockImplementation(() => (index + 0.5) / wheel.length);
+    spin = budgetDay((await act('budget.spin')).book).spin;
+    assert.equal(spin, amount);
   }
+  random.mock.restore();
 
   const values = { type: 'Expense', name: 'Dinner', wallet: 'bca · IDR', category: 'Food & Drink' };
   const over = await shortcut({ ...values, amount: spin + 5000, budget: 'Ya' });
