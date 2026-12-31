@@ -350,6 +350,30 @@ test('monthly end-of-month recurrence restores the first due day and concurrent 
   assert.equal(balance(current.wallets[0], ledger(current)), 1_000_000);
 });
 
+test('deleting a subscription removes its bills and keeps past payments as regular expenses', async () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  const values = { name: 'Membership', wallet: 'bca', amount: '275000', category: 'subscriptions', cadence: 'monthly', date: day };
+  mutate(book, 'subscription.save', { ...values, id: 'sub' });
+  mutate(book, 'subscription.save', { ...values, id: 'other', name: 'Other' });
+  mutate(book, 'subscription.pay', { id: 'sub', payment: 'pay-1', wallet: 'bca', amount: '280000', due: day, date: second });
+  mutate(book, 'subscription.close', { id: 'sub' });
+  const { send, unlock } = await fixture(book);
+  const session = await unlock();
+  const remove = () => send('book', { values: { id: 'sub' }, action: 'subscription.delete' }, session);
+  assert.equal((await remove()).status, 200);
+  assert.match((await (await remove()).json()).error, /no longer exists/);
+  const { book: saved } = await (await send('book', undefined, session)).json();
+  assert.deepEqual(saved.subscriptions.map(item => item.id), ['other']);
+  assert.ok(bills(saved).every(bill => bill.subscription.id === 'other'));
+  const [entry, ...rest] = ledger(saved);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([entry.name, entry.type, entry.amount, entry.date, entry.category, entry.locked], ['Membership', 'expense', 280_000, second, 'subscriptions', undefined]);
+  assert.equal(balance(saved.wallets[0], ledger(saved)), 720_000);
+  mutate(saved, 'transaction.delete', { id: 'pay-1' });
+  assert.equal(balance(saved.wallets[0], ledger(saved)), 1_000_000);
+});
+
 test('receipt limits and failed replacements preserve the posted expense and previous receipt', async () => {
   const book = emptyBook();
   wallet(book, 'bca');

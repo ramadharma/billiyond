@@ -881,14 +881,11 @@ export function subscriptions(s) {
                     ['Category', find(book.categories, sub.category)?.name]
                   ])}
                 </>,
-                sub.ended ? (
-                  ''
-                ) : (
-                  <>
-                    {edit('subscription-edit', sub.id)}
-                    {itemBtn('Deactivate', 'subscription-close', sub.id)}
-                  </>
-                )
+                <>
+                  {!sub.ended && edit('subscription-edit', sub.id)}
+                  {!sub.ended && itemBtn('Deactivate', 'subscription-close', sub.id)}
+                  {itemBtn('Delete', 'subscription-delete', sub.id)}
+                </>
               );
             }),
             empty('No subscriptions yet', 'Add a recurring bill to track its due dates.', 'calendar')

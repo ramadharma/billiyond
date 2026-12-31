@@ -57,6 +57,7 @@ Saat proyek ditutup, hitung untung/rugi final sebagai total dana yang kembali di
 
 - Catat nama, nominal dan wallet default, kategori pengeluaran, tanggal tagihan pertama, serta jadwal bulanan atau tahunan. Bila tanggalnya tidak ada di bulan berikutnya, tagihan jatuh pada hari terakhir bulan itu dan kembali ke tanggal awal ketika tersedia.
 - Setiap periode punya status **Akan datang**, **Jatuh tempo**, **Terlambat**, atau **Dibayar**. Tagihan yang lewat tetap bisa dikonfirmasi dari riwayat. Menonaktifkan langganan menghentikan periode baru dan mempertahankan riwayat pembayaran.
+- Langganan aktif maupun nonaktif bisa dihapus. Tagihan yang belum dibayar ikut hilang, sedangkan pembayaran yang sudah tercatat menjadi transaksi pengeluaran biasa sehingga saldo wallet dan laporan arus kas tidak berubah.
 - **Konfirmasi pembayaran** membuka modal berisi nominal, wallet, dan tanggal bayar. Nominal dan wallet terisi dari pengaturan langganan dan bisa dikoreksi sebelum menyimpan. Menyimpan membuat satu transaksi pengeluaran dan menautkannya ke periode tagihan. Konfirmasi ganda dari dua perangkat tetap menghasilkan satu pengeluaran. Perubahan atau pembatalan pembayaran memperbarui transaksi dan status tagihan dalam operasi yang sama.
 
 ## Date budget

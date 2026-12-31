@@ -986,7 +986,8 @@ export function details(action, id, s) {
           {linkToBills()}
           {item.ended ? '' : edit('subscription-edit', id)}
         </div>
-      </>
+      </>,
+      deleteBtn('Delete subscription', 'subscription-delete', id)
     );
   }
   return detail(item.name, '');
@@ -1036,6 +1037,11 @@ export function confirmation(action, id, due, ref, s) {
       'Deactivate subscription?',
       'Future bills stop. Past bills and payments stay in the history.',
       'subscription.close'
+    ],
+    'subscription-delete': [
+      'Delete subscription?',
+      'The subscription and its unpaid bills will be removed. Past payments stay in Transactions as regular expenses, so wallet balances do not change.',
+      'subscription.delete'
     ],
     'bill-unpay': [
       'Cancel payment?',

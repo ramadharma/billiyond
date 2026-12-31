@@ -379,7 +379,13 @@ export function mutate(book, action, values) {
       requireRule(!systemCategories.includes(id), 'This category is used by automatic entries.');
       if (operation === 'delete') requireRule(!old.used && !entries().some(item => item.category === id) && !book.subscriptions.some(item => item.category === id || item.payments.some(payment => payment.category === id)), 'This category has history. Archive it instead.');
     } else {
-      requireRule(operation === 'delete' && entity === 'transaction', 'Unknown action.');
+      requireRule(operation === 'delete' && ['transaction', 'subscription'].includes(entity), 'Unknown action.');
+    }
+    if (entity === 'subscription') {
+      // Paid bills become regular expenses, so balances and reports stay the same.
+      for (const payment of old.payments) {
+        book.transactions.push({ id: payment.id, type: 'expense', wallet: payment.wallet, name: old.name, date: payment.date, amount: payment.amount, notes: '', category: payment.category || old.category });
+      }
     }
     if (operation === 'archive') old.archived = !old.archived;
     else remove(list, id);
