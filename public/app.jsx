@@ -32,7 +32,7 @@ import { active, budgetDay, budgetOverage, daysInMonth, find, ledger, money, shi
 import { btn, Dropdown, icon, linkTo, pages, Panel } from './ui.jsx';
 import { currencies } from './model.js';
 import * as views from './views.jsx';
-import { confirmation, details, form, initialForm } from './forms.jsx';
+import { confirmation, details, form, goalWallets, initialForm } from './forms.jsx';
 import { moneySound, setSound, wheelStop } from './sound.js';
 
 const root = document.querySelector('#root');
@@ -503,6 +503,8 @@ function changeDialog(node, name, value, selector) {
   const receipt = node.querySelector('[name="receipt"]')?.files[0];
   if (receipt) context.receipt = receipt;
   if (action.startsWith('transaction-')) {
+    const goal = ref && find(s.book.goals, ref);
+    if (goal && name === 'type') Object.assign(fields, goalWallets(s.book, goal, value));
     const wallet = find(s.book.wallets, fields.wallet);
     const to = find(s.book.wallets, fields.to);
     if (fields.to === fields.wallet || !to)

@@ -221,13 +221,13 @@ export function ledger(book) {
   })));
   return [...direct, ...debtEntries, ...assetEntries, ...projectEntries, ...paidBills].sort(sortNew);
 }
+const incomingTypes = ['income', 'dividend', 'debt received', 'loan repayment', 'asset sale', 'project payout'];
 export function balance(wallet, entries, through = today()) {
   let total = wallet.date <= through ? wallet.opening : 0;
   for (const entry of entries) {
     if (entry.date > through) continue;
     if (entry.wallet === wallet.id) {
-      const positive = ['income', 'dividend', 'debt received', 'loan repayment', 'asset sale', 'project payout'].includes(entry.type);
-      total += positive ? entry.amount : -entry.amount;
+      total += incomingTypes.includes(entry.type) ? entry.amount : -entry.amount;
     }
     if (entry.type === 'transfer' && entry.to === wallet.id) total += entry.received;
   }
@@ -259,6 +259,24 @@ export function goalSummary(goal, book, entries, rates) {
   const dates = held.flatMap(pos => pos.price ? [pos.price.date] : []).sort();
   const stale = held.some(pos => pos.price && pos.price.date.slice(0, 10) < shiftDay(today(), pos.asset.type === 'btc' ? -1 : -7));
   return { wallet, ...sum, percent: Math.floor((sum.total || 0) / goal.target * 100), date: dates[0], stale };
+}
+// Money that entered a goal's pocket, newest first. A closed goal stops at its closing date.
+export function goalDeposits(goal, book, entries) {
+  const wallet = find(book.wallets, goal.wallet);
+  const entered = entry => {
+    if (entry.type === 'transfer') return entry.to === wallet.id;
+    const paidHere = entry.wallet === wallet.id;
+    if (entry.group !== 'asset') return paidHere && incomingTypes.includes(entry.type);
+    // Trading an asset kept in the same pocket only turns cash into units or back.
+    const heldHere = find(book.assets, entry.source).wallet === wallet.id;
+    return heldHere !== paidHere && (entry.type === 'asset purchase') === heldHere;
+  };
+  const deposits = entries.filter(entered).map(entry => ({
+    date: entry.date, entry, amount: entry.type === 'transfer' ? entry.received : entry.amount,
+    currency: entry.type === 'transfer' ? wallet.currency : find(book.wallets, entry.wallet).currency
+  }));
+  if (wallet.opening > 0) deposits.push({ date: wallet.date, amount: wallet.opening, currency: wallet.currency });
+  return deposits.filter(deposit => deposit.date <= (goal.closed || today())).sort((a, b) => b.date.localeCompare(a.date));
 }
 
 const name = (value, label = 'Name', optional = false) => {

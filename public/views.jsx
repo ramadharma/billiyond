@@ -638,14 +638,11 @@ export function goals(s) {
                     ...(g.stale && g.partial ? [['Price age', 'Some prices are stale']] : [])
                   ])}
                 </>,
-                goal.closed ? (
-                  ''
-                ) : (
-                  <>
-                    {edit('goal-edit', goal.id)}
-                    {itemBtn('Close goal', 'goal-close', goal.id)}
-                  </>
-                )
+                <>
+                  {itemBtn('View goal', 'goal-details', goal.id)}
+                  {!goal.closed && edit('goal-edit', goal.id)}
+                  {!goal.closed && itemBtn('Close goal', 'goal-close', goal.id)}
+                </>
               );
             }),
           empty(

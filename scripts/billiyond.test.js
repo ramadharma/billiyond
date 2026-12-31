@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../server/worker.js';
-import { emptyBook, ledger, mutate, balance, bills, budgetDay, budgetOverage, budgetWeek, position, debtSummary, goalSummary, projectSummary, shiftDay, today, weekStart } from '../public/model.js';
+import { emptyBook, ledger, mutate, balance, bills, budgetDay, budgetOverage, budgetWeek, position, debtSummary, goalDeposits, goalSummary, projectSummary, shiftDay, today, weekStart } from '../public/model.js';
 import { report, exportSheets } from '../public/report.js';
 import { localDB } from './local-db.js';
 
@@ -294,6 +294,41 @@ test('repayment corrections recalculate progress and wallet movements in both di
   mutate(book, 'debt.pay', { id: 'd', payment: 'd-1', date: second, wallet: 'bca', amount: '50000' });
   assert.equal(debtSummary(book.debts[0]).remaining, 100_000);
   assert.equal(balance(book.wallets[0], ledger(book)), 991_000);
+});
+
+test('a goal lists the money that entered its pocket by date', () => {
+  const book = emptyBook();
+  wallet(book, 'main', '9000000');
+  wallet(book, 'pocket', '500000', 'IDR', 'Investment');
+  wallet(book, 'usd', '100', 'USD');
+  mutate(book, 'goal.save', { id: 'goal', name: 'Trip', wallet: 'pocket', target: '5000000' });
+  const add = (id, date, values) => mutate(book, 'transaction.save', { id, name: id, date, wallet: 'main', ...values });
+  add('top-up', '2026-02-03', { type: 'transfer', to: 'pocket', amount: '200000', fee: '2500' });
+  add('exchange', '2026-02-05', { type: 'transfer', wallet: 'usd', to: 'pocket', amount: '10', received: '160000' });
+  add('gift', '2026-02-04', { type: 'income', wallet: 'pocket', category: 'other-income', amount: '50000' });
+  add('withdrawal', '2026-02-06', { type: 'transfer', wallet: 'pocket', to: 'main', amount: '10000' });
+  add('snack', '2026-02-06', { type: 'expense', wallet: 'pocket', category: 'food', amount: '5000' });
+  add('salary', '2026-02-06', { type: 'income', category: 'salary', amount: '70000' });
+  add('scheduled', shiftDay(today(), 1), { type: 'transfer', to: 'pocket', amount: '1000' });
+  const asset = (id, held) => mutate(book, 'asset.save', { id, type: 'stock', name: id, symbol: id, wallet: held, currency: 'IDR', date: day, quantity: '9', cost: '900' });
+  wallet(book, 'broker', '0', 'IDR', 'Investment');
+  asset('inside', 'pocket');
+  asset('outside', 'broker');
+  const trade = (id, key, kind, paid, date) => mutate(book, 'asset.trade', { id, trade: key, kind, quantity: '1', price: '30000', date, wallet: paid });
+  trade('inside', 'a', 'buy', 'pocket', '2026-02-07');
+  trade('inside', 'b', 'sell', 'pocket', '2026-02-07');
+  trade('inside', 'c', 'sell', 'main', '2026-02-07');
+  trade('outside', 'd', 'buy', 'pocket', '2026-02-07');
+  trade('inside', 'e', 'buy', 'main', '2026-02-08');
+  trade('outside', 'f', 'sell', 'pocket', '2026-02-09');
+  const rows = () => goalDeposits(book.goals[0], book, ledger(book)).map(item => [item.date, item.entry?.id, item.amount, item.currency]);
+  const expected = [
+    ['2026-02-09', 'f', 30_000, 'IDR'], ['2026-02-08', 'e', 30_000, 'IDR'], ['2026-02-05', 'exchange', 160_000, 'IDR'],
+    ['2026-02-04', 'gift', 50_000, 'IDR'], ['2026-02-03', 'top-up', 200_000, 'IDR'], [day, undefined, 500_000, 'IDR']
+  ];
+  assert.deepEqual(rows(), expected);
+  book.goals[0].closed = '2026-02-04';
+  assert.deepEqual(rows(), expected.slice(3));
 });
 
 test('investment goal uses its linked pocket and weighted-average cost survives a partial sale', () => {

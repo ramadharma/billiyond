@@ -15,6 +15,8 @@ import {
   currencies,
   debtSummary,
   find,
+  goalDeposits,
+  goalSummary,
   inputAmount,
   position,
   projectSummary,
@@ -40,6 +42,7 @@ import {
   mark,
   money,
   titleCase,
+  transactionLink,
   typeNames,
   walletItems
 } from './ui.jsx';
@@ -181,6 +184,12 @@ const deleteBtn = (label, action, id, extra) =>
   btn(label, action, { classes: 'danger', data: { 'data-id': id, ...extra } });
 const notesText = (note) => <span className="note-text">{note}</span>;
 
+// Adding money to a goal transfers it from another wallet. Other types use the goal's own wallet.
+export const goalWallets = (book, goal, type) =>
+  type === 'transfer'
+    ? { wallet: active(book.wallets).find((w) => w.id !== goal.wallet)?.id, to: goal.wallet }
+    : { wallet: goal.wallet };
+
 export function initialForm(action, id, s, due, ref) {
   const { book } = s;
   const [kind, mode] = action.split('-');
@@ -219,6 +228,18 @@ export function initialForm(action, id, s, due, ref) {
   if (kind === 'category')
     return { ...base, name: item?.name, type: item?.type || 'expense', tone: item?.tone || 'neutral' };
   if (kind === 'transaction') {
+    const goal = !item && find(book.goals, ref);
+    if (goal) {
+      const type = active(book.wallets).some((w) => w.id !== goal.wallet) ? 'transfer' : 'income';
+      return {
+        ...base,
+        type,
+        name: goal.name,
+        category: categoryItems(book, type)[0]?.[0],
+        amount: '',
+        ...goalWallets(book, goal, type)
+      };
+    }
     const type = item?.type || 'expense';
     const to = find(book.wallets, item?.to) || active(book.wallets).find((w) => w.id !== existing?.id);
     return {
@@ -742,7 +763,8 @@ export function details(action, id, s) {
     debt: 'debts',
     asset: 'assets',
     project: 'projects',
-    subscription: 'subscriptions'
+    subscription: 'subscriptions',
+    goal: 'goals'
   };
   const item = find(book[dict[kind]] || [], id);
   if (!item) return block('Record unavailable', 'This record may have changed on another device.', 'info');
@@ -848,6 +870,42 @@ export function details(action, id, s) {
         </div>
       </>,
       system || used ? '' : deleteBtn('Delete category', 'category-delete', id)
+    );
+  }
+  if (kind === 'goal') {
+    const summary = goalSummary(item, book, entries, s.rates);
+    const rows = goalDeposits(item, book, entries).map(({ date, amount, currency, entry }) => {
+      const source = !entry
+        ? ['Opening balance']
+        : [entry.name, entry.type === 'transfer' ? 'From ' + find(book.wallets, entry.wallet).name : typeNames[entry.type]];
+      return historyRow(
+        [dateText(date), ...source].join(' · '),
+        <>+{m(amount, currency)}</>,
+        entry && control('View', ...transactionLink(entry))
+      );
+    });
+    return detail(
+      item.name,
+      <>
+        {detailCard('Goal details', [
+          ['Saved', <>{m(summary.total)} · {summary.percent}%</>],
+          ['Target', m(item.target)],
+          ['Wallet', w.name],
+          ['Target date', dateText(item.due)]
+        ])}
+        {!item.closed && (
+          <div className="actions">
+            {edit('goal-edit', id)}
+            {btn('Add money', 'transaction-new', { glyph: 'plus', classes: 'small', data: { 'data-ref': id } })}
+          </div>
+        )}
+        {collection(
+          'Money in',
+          rows.length ? cardList(rows) : empty('No money in yet', 'Money added to this goal appears here by date.', 'goals'),
+          { heading: 'h3', glyph: 'income' }
+        )}
+      </>,
+      item.closed ? '' : deleteBtn('Close goal', 'goal-close', id)
     );
   }
   if (kind === 'debt') {
