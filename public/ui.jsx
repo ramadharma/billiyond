@@ -65,7 +65,6 @@ import {
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Item, ItemActions, ItemContent } from '@/components/ui/item';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Progress } from '@/components/ui/progress';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -355,14 +354,52 @@ export const empty = (title, hint, glyph = 'wallet', action, cls = '') => (
     {action && <EmptyContent>{action}</EmptyContent>}
   </Empty>
 );
-export const meter = (value, label) => (
-  <Progress
-    className="meter"
-    value={Math.max(0, Math.min(100, value))}
-    aria-label={label}
-    aria-valuetext={`${value}%`}
-  />
-);
+// The bar has 60 ticks. Sizes are percentages of its width, and SVG keeps every tick equally wide.
+const meterTicks = 60;
+const meterGap = 0.5;
+const meterStep = (100 + meterGap) / meterTicks;
+export function meter(value, label) {
+  const percent = Math.max(0, Math.min(100, value));
+  // Any progress shows a tick, and the bar only fills up at 100%.
+  const filled =
+    percent > 0 && percent < 100
+      ? Math.max(1, Math.min(meterTicks - 1, Math.round((percent / 100) * meterTicks)))
+      : (percent / 100) * meterTicks;
+  return (
+    <div
+      className="meter"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={`${value}%`}
+    >
+      <svg width="100%" height="100%" aria-hidden="true">
+        {Array.from({ length: filled }, (_, index) => (
+          <rect
+            className="meter-tick"
+            style={{ '--tick': index }}
+            key={index}
+            x={`${index * meterStep}%`}
+            width={`${meterStep - meterGap}%`}
+            height="100%"
+            rx="2"
+          />
+        ))}
+        {filled < meterTicks && (
+          <rect
+            className="meter-rest"
+            x={`${filled * meterStep}%`}
+            width={`${100 - filled * meterStep}%`}
+            height="100%"
+            rx="2"
+          />
+        )}
+      </svg>
+    </div>
+  );
+}
 export const keyValues = (entries, layout = '') => (
   <dl className={`key-values ${layout}`}>
     {entries.map(([term, value]) => (

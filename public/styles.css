@@ -26,6 +26,8 @@
   --destructive: #b32632;
   --sidebar: oklch(.985 0 0);
   --canvas: oklch(.987 0 0);
+  --meter: #eb983d;
+  --meter-rest: oklch(.92 0 0);
   --chart-1: #2563eb;
   --chart-2: #0f8c86;
   --chart-3: #7757cb;
@@ -111,6 +113,8 @@
   --destructive: #b32632;
   --sidebar: oklch(.185 0 0);
   --canvas: oklch(.16 0 0);
+  --meter: #eb983d;
+  --meter-rest: oklch(.3 0 0);
   --chart-1: #759cfa;
   --chart-2: #52c0b5;
   --chart-3: #a98aef;
@@ -413,10 +417,7 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
   .wheel-segment :is(path, circle, text) { transition: fill 280ms cubic-bezier(.23, 1, .32, 1), fill-opacity 280ms cubic-bezier(.23, 1, .32, 1); }
   .wheel span.wheel-hub { animation: wheel-hub-in 320ms cubic-bezier(.34, 1.4, .64, 1); }
   @keyframes wheel-hub-in { from { opacity: 0; scale: .85; } }
-  .meter [data-slot="progress-indicator"] {
-    animation: progress-reveal 480ms cubic-bezier(.2, 0, 0, 1);
-    transition: transform 280ms cubic-bezier(.2, 0, 0, 1);
-  }
+  .meter-tick { animation: meter-tick 160ms ease-out calc(var(--tick) * 6ms) backwards; }
   @media (max-width: 767px) {
     .content { --reveal-distance: 4px; }
   }
@@ -427,9 +428,7 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
     from { clip-path: inset(-6px 100% -6px -6px); }
     to { clip-path: inset(-6px); }
   }
-  @keyframes progress-reveal {
-    from { transform: translateX(-100%); }
-  }
+  @keyframes meter-tick { from { opacity: 0; } }
 }
 
 .card-list { margin: 0; padding: 0; list-style: none; }
@@ -477,12 +476,18 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
 .goal-percent { font-weight: 500; color: var(--foreground); font-variant-numeric: tabular-nums; }
 .goal-amounts { color: var(--muted-foreground); font-size: 12px; flex-wrap: wrap; }
 .goal-amounts strong { color: var(--foreground); font-weight: 500; }
+/* A framed track of ticks. What is left to fill is one solid block. */
 .meter {
-  height: 10px;
-  border-radius: 2px;
-  mask-image: repeating-linear-gradient(to right, black 0 calc(2.5% - 2px), transparent calc(2.5% - 2px) 2.5%);
+  width: 100%;
+  height: 24px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
 }
-.meter [data-slot="progress-indicator"] { background: var(--chart-1); }
+.meter svg { display: block; }
+.meter-tick { fill: var(--meter); }
+.meter-rest { fill: var(--meter-rest); }
 .details-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 .details-grid.cols-3 { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .record { display: flex; flex-direction: column; }
