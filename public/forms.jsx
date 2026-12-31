@@ -17,6 +17,7 @@ import {
   find,
   goalDeposits,
   goalSummary,
+  incomingTypes,
   inputAmount,
   position,
   projectSummary,
@@ -26,6 +27,7 @@ import {
 import {
   badge,
   btn,
+  canEdit,
   cardList,
   categoryItems,
   collection,
@@ -793,7 +795,7 @@ export function details(action, id, s) {
       ''
     );
     const type = typeNames[item.type];
-    const sign = item.type === 'expense' ? '−' : item.type === 'transfer' ? '' : '+';
+    const sign = item.type === 'transfer' ? '' : incomingTypes.includes(item.type) ? '+' : '−';
     const properties = detailCard('Transaction details', [
       ['Date', dateText(item.date)],
       ['Wallet', w.name],
@@ -821,9 +823,9 @@ export function details(action, id, s) {
         {receipt ? <div>{receipt}</div> : null}
       </>,
       {
-        cancel: '',
+        cancel: canEdit(item) ? '' : 'Close',
         side: deleteBtn('Delete transaction', 'transaction-delete', id),
-        primary: btn('Edit transaction', 'transaction-edit', {
+        primary: canEdit(item) && btn('Edit transaction', 'transaction-edit', {
           glyph: 'edit',
           classes: 'primary',
           data: { 'data-id': id }
@@ -943,7 +945,8 @@ export function details(action, id, s) {
         {collection('Repayment history', rows.length ? cardList(rows) : empty('No payments yet', '', 'debts'), {
           heading: 'h3'
         })}
-      </>
+      </>,
+      deleteBtn('Delete record', 'debt-delete', id)
     );
   }
   if (kind === 'asset') {
@@ -1105,6 +1108,11 @@ export function confirmation(action, id, due, ref, s) {
       'Cancel payment?',
       'The linked expense will be removed and the billing period reopened.',
       'subscription.unpay'
+    ],
+    'debt-delete': [
+      'Delete record?',
+      'The remaining principal and repayment progress will be removed. Money already received or paid stays in Transactions, so wallet balances do not change.',
+      'debt.delete'
     ],
     'debt-unpay': [
       'Remove repayment?',

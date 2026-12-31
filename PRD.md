@@ -29,6 +29,8 @@ Buat catatan dengan jenis **Utang saya** atau **Piutang saya**, alias atau inisi
 
 Setiap pelunasan atau cicilan mencatat tanggal, nominal pokok, dan wallet pembayaran. Bayar utang mengurangi saldo wallet. Terima pembayaran piutang menambah saldo wallet. Pokok yang dibayar maksimal sebesar sisa pokok. Jika ada bunga atau biaya, catat nilainya terpisah sebagai pemasukan atau pengeluaran sesuai arah dana. Card menampilkan nominal awal, yang sudah dibayar, sisa, status, serta progress bar. Cicilan yang dikoreksi langsung memperbarui saldo dan progres.
 
+Catatan utang/piutang bisa dihapus, baik yang masih berjalan maupun yang sudah lunas. Sisa pokok dan progresnya hilang, sedangkan mutasi pokok, cicilan, dan biaya yang sudah tercatat tetap ada di Transaksi dengan jenisnya masing-masing. Saldo wallet dan laporan arus kas tidak berubah, dan tiap mutasi bisa dihapus dari Transaksi.
+
 ## Goals dan tabungan
 
 Satu goal ditautkan ke satu wallet khusus, dan satu wallet hanya bisa dipakai oleh satu goal. Jadi **Jago · Dana Darurat** dan **Bibit · Liburan** bisa punya target yang berbeda. Wallet juga bisa dipakai untuk tabungan umum tanpa target.

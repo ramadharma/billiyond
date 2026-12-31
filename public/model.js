@@ -221,7 +221,7 @@ export function ledger(book) {
   })));
   return [...direct, ...debtEntries, ...assetEntries, ...projectEntries, ...paidBills].sort(sortNew);
 }
-const incomingTypes = ['income', 'dividend', 'debt received', 'loan repayment', 'asset sale', 'project payout'];
+export const incomingTypes = ['income', 'dividend', 'debt received', 'loan repayment', 'asset sale', 'project payout'];
 export function balance(wallet, entries, through = today()) {
   let total = wallet.date <= through ? wallet.opening : 0;
   for (const entry of entries) {
@@ -397,12 +397,18 @@ export function mutate(book, action, values) {
       requireRule(!systemCategories.includes(id), 'This category is used by automatic entries.');
       if (operation === 'delete') requireRule(!old.used && !entries().some(item => item.category === id) && !book.subscriptions.some(item => item.category === id || item.payments.some(payment => payment.category === id)), 'This category has history. Archive it instead.');
     } else {
-      requireRule(operation === 'delete' && ['transaction', 'subscription'].includes(entity), 'Unknown action.');
+      requireRule(operation === 'delete' && ['transaction', 'subscription', 'debt'].includes(entity), 'Unknown action.');
     }
     if (entity === 'subscription') {
       // Paid bills become regular expenses, so balances and reports stay the same.
       for (const payment of old.payments) {
         book.transactions.push({ id: payment.id, type: 'expense', wallet: payment.wallet, name: old.name, date: payment.date, amount: payment.amount, notes: '', category: payment.category || old.category });
+      }
+    }
+    if (entity === 'debt') {
+      // Principal and repayments keep their types, so balances and reports stay the same.
+      for (const { id, type, wallet, name, date, amount, category } of entries().filter(entry => entry.group === 'debt' && entry.source === old.id)) {
+        book.transactions.push({ id, type, wallet, name, date, amount, notes: '', category });
       }
     }
     if (operation === 'archive') old.archived = !old.archived;

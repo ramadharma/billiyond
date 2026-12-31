@@ -296,6 +296,30 @@ test('repayment corrections recalculate progress and wallet movements in both di
   assert.equal(balance(book.wallets[0], ledger(book)), 991_000);
 });
 
+test('deleting a debt or receivable keeps its wallet movements and their types', async () => {
+  const book = emptyBook();
+  wallet(book, 'bca');
+  for (const [id, kind, existing] of [['d', 'owed', 'no'], ['r', 'lent', 'no'], ['old', 'owed', 'yes']]) {
+    mutate(book, 'debt.save', { id, kind, name: id, date: day, wallet: 'bca', amount: '150000', remaining: '100000', existing });
+    mutate(book, 'debt.pay', { id, payment: id + '-1', date: second, wallet: 'bca', amount: '40000', fee: '1000' });
+  }
+  const movements = item => ledger(item).map(({ id, name, type, amount, date, wallet, category }) => ({ id, name, type, amount, date, wallet, category }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const before = movements(book);
+  assert.equal(before.length, 8);
+  const { send, unlock } = await fixture(book);
+  const session = await unlock();
+  for (const id of ['d', 'r', 'old']) assert.equal((await send('book', { values: { id }, action: 'debt.delete' }, session)).status, 200);
+  const { book: saved } = await (await send('book', undefined, session)).json();
+  assert.equal(saved.debts.length, 0);
+  assert.deepEqual(movements(saved), before);
+  assert.equal(balance(saved.wallets[0], ledger(saved)), balance(book.wallets[0], ledger(book)));
+  assert.deepEqual(report(saved, {}, {}).net, report(book, {}, {}).net);
+  const total = balance(saved.wallets[0], ledger(saved));
+  mutate(saved, 'transaction.delete', { id: 'r' });
+  assert.equal(balance(saved.wallets[0], ledger(saved)), total + 150_000);
+});
+
 test('a goal lists the money that entered its pocket by date', () => {
   const book = emptyBook();
   wallet(book, 'main', '9000000');

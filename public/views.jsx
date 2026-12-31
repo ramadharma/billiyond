@@ -695,6 +695,7 @@ export function debts(s) {
                 <>
                   {itemBtn('View details', 'debt-details', debt.id)}
                   {remaining ? itemBtn('Record payment', 'debt-payment', debt.id, 'plus') : ''}
+                  {itemBtn('Delete', 'debt-delete', debt.id)}
                 </>
               );
             }),

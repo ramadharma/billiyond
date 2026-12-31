@@ -68,7 +68,7 @@ import { Progress } from '@/components/ui/progress';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { dateText, find, money, today } from './model.js';
+import { dateText, find, incomingTypes, money, today } from './model.js';
 
 export { dateText, money };
 export const titleCase = (value) => (value ? value[0].toUpperCase() + value.slice(1) : '');
@@ -586,6 +586,9 @@ export const paginator = (count, page, size) =>
   ) : null;
 export const transactionLink = (entry) =>
   entry.locked ? [entry.group + '-details', entry.source] : ['transaction-details', entry.id];
+// Movements kept from a deleted debt can be viewed or deleted. The transaction form has no type for them.
+export const canEdit = (entry) =>
+  !entry.locked && ['expense', 'income', 'transfer', 'dividend'].includes(entry.type);
 
 // A small icon that says something about a transaction. Screen readers get the words.
 export const mark = (glyph, label) => (
@@ -624,14 +627,7 @@ export function table(entries, book, { compact = false, editable = false, tagged
     const category = find(book.categories, entry.category);
     const destination = find(book.wallets, entry.to);
     const [action, id] = transactionLink(entry);
-    const positive = [
-      'income',
-      'dividend',
-      'asset sale',
-      'debt received',
-      'loan repayment',
-      'project payout'
-    ].includes(entry.type);
+    const positive = incomingTypes.includes(entry.type);
     const marks = [
       ...(tagged && entry.budget ? [['heart', 'Date budget']] : []),
       ...(!compact && entry.receipt ? [['attachment', 'Receipt attached']] : [])
@@ -685,7 +681,7 @@ export function table(entries, book, { compact = false, editable = false, tagged
               <bdi className={`amount ${positive ? 'positive' : ''}`}>{amount}</bdi>
               <span className="row-date">{thisYear ? dateText(entry.date, shortDate) : date}</span>
             </div>
-            {editable && !entry.locked ? (
+            {editable && canEdit(entry) ? (
               <Button
                 variant="ghost"
                 size="icon-sm"
