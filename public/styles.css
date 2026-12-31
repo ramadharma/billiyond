@@ -26,7 +26,6 @@
   --destructive: #b32632;
   --sidebar: oklch(.985 0 0);
   --canvas: oklch(.987 0 0);
-  --meter: #eb983d;
   --meter-rest: oklch(.92 0 0);
   --chart-1: #2563eb;
   --chart-2: #0f8c86;
@@ -113,7 +112,6 @@
   --destructive: #b32632;
   --sidebar: oklch(.185 0 0);
   --canvas: oklch(.16 0 0);
-  --meter: #eb983d;
   --meter-rest: oklch(.3 0 0);
   --chart-1: #759cfa;
   --chart-2: #52c0b5;
@@ -487,7 +485,7 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
 }
 .meter svg { display: block; }
 .meter-tick { fill: var(--meter-rest); }
-.meter-tick.filled { fill: var(--meter); }
+.meter-tick.filled { fill: var(--chart-1); }
 .details-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 .details-grid.cols-3 { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .record { display: flex; flex-direction: column; }
