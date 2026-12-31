@@ -360,7 +360,7 @@ const meterGap = 0.5;
 const meterStep = (100 + meterGap) / meterTicks;
 export function meter(value, label) {
   const percent = Math.max(0, Math.min(100, value));
-  // Any progress shows a tick, and the bar only fills up at 100%.
+  // Any progress lights a tick, and the whole bar only lights up at 100%.
   const filled =
     percent > 0 && percent < 100
       ? Math.max(1, Math.min(meterTicks - 1, Math.round((percent / 100) * meterTicks)))
@@ -376,9 +376,9 @@ export function meter(value, label) {
       aria-valuetext={`${value}%`}
     >
       <svg width="100%" height="100%" aria-hidden="true">
-        {Array.from({ length: filled }, (_, index) => (
+        {Array.from({ length: meterTicks }, (_, index) => (
           <rect
-            className="meter-tick"
+            className={`meter-tick${index < filled ? ' filled' : ''}`}
             style={{ '--tick': index }}
             key={index}
             x={`${index * meterStep}%`}
@@ -387,15 +387,6 @@ export function meter(value, label) {
             rx="2"
           />
         ))}
-        {filled < meterTicks && (
-          <rect
-            className="meter-rest"
-            x={`${filled * meterStep}%`}
-            width={`${100 - filled * meterStep}%`}
-            height="100%"
-            rx="2"
-          />
-        )}
       </svg>
     </div>
   );
