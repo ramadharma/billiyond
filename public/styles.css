@@ -556,36 +556,37 @@ h1 { font-size: 28px; line-height: 1.23; letter-spacing: -.037em; }
    The last column also holds the card inset, so its amounts line up at the same distance. */
 .table.ledger { --amount-width: calc(max(var(--amount-chars), 9) * 1ch * 13 / 12 + 24px); font-variant-numeric: tabular-nums; }
 .ledger tbody td, .ledger tfoot :is(th, td) { height: auto; padding-block: 10px; vertical-align: baseline; }
-.ledger .ledger-date { white-space: nowrap; }
 .ledger td.ledger-date { color: var(--muted-foreground); }
 .ledger .ledger-name { white-space: normal; overflow-wrap: anywhere; }
 .ledger .ledger-name .subtle, .ledger .ledger-title { display: block; }
 .ledger .ledger-name .ledger-day { display: none; }
-.ledger .ledger-amount { text-align: end; }
-@container collection (width >= 620px) {
-  .ledger .ledger-date { width: 112px; }
-  .ledger .ledger-amount { width: var(--amount-width); padding-inline: 16px 8px; white-space: nowrap; }
-  .ledger tr > .ledger-amount:last-child { width: calc(var(--amount-width) + var(--card-inset) - 8px); padding-inline-end: var(--card-inset); }
-}
+.ledger .ledger-date { width: 112px; white-space: nowrap; }
+.ledger .ledger-amount { width: var(--amount-width); padding-inline: 16px 8px; white-space: nowrap; text-align: end; }
+.ledger tr > .ledger-amount:last-child { width: calc(var(--amount-width) + var(--card-inset) - 8px); padding-inline-end: var(--card-inset); }
 .ledger tr:not(.record-row):hover { background: transparent; }
 .ledger tfoot { border: 0; background: transparent; }
 .ledger tfoot :is(th, td) { background: transparent; color: var(--foreground); font-size: 13px; font-weight: 500; }
 .ledger tfoot tr:first-child > * { border-block-start: 1px solid var(--input); }
 .ledger tfoot tr:last-child > * { border-block-end: 0; }
-/* In a narrow card each row puts its description above three equal amount columns. */
+/* A narrow card scrolls the amounts sideways. The description stays in place and holds the date. */
 @container collection (width < 620px) {
-  .table.ledger, .ledger :is(thead, tbody, tfoot) { display: block; }
-  .ledger tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 16px; padding: 10px var(--card-inset); border-block-end: 1px solid var(--border); }
-  .ledger thead tr { padding-block: 7px; background: var(--card); }
-  .ledger tfoot tr:first-child { border-block-start: 1px solid var(--input); }
-  .ledger tfoot tr:last-child { border-block-end: 0; }
-  .table.ledger tr > :is(th, td), .table.ledger tfoot tr > :is(th, td) { width: auto; height: auto; padding: 0; border: 0; }
-  .ledger .ledger-date, .ledger thead .ledger-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .ledger .ledger-name { grid-column: 1 / -1; }
-  .ledger .ledger-amount { white-space: normal; overflow-wrap: anywhere; }
-  .ledger .ledger-closing th { grid-column: 1 / 3; white-space: normal; }
-  .ledger .ledger-name .subtle, .ledger .ledger-name .ledger-day { display: inline; }
-  .ledger .ledger-day:not(:last-child)::after { content: ' · '; }
+  .table.ledger { width: max(100%, calc(140px + 3 * var(--amount-width) + 8px)); }
+  .ledger .ledger-date { display: none; }
+  .ledger .ledger-name { position: sticky; inset-inline-start: 0; z-index: 1; padding-inline-start: var(--card-inset); background: var(--card); }
+  /* Table cells with collapsed borders cannot draw a box-shadow, so this marks where amounts slide under. */
+  .ledger .ledger-name::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: 100%; width: 10px; border-inline-start: 1px solid var(--input); background: linear-gradient(to right, rgb(0 0 0 / .1), transparent); pointer-events: none; }
+  .ledger .record-row:has(.row-link:focus-visible, .row-link:active) .ledger-name { background: var(--accent); }
+  @media (hover: hover) {
+    .ledger .record-row:hover .ledger-name { background: var(--accent); }
+  }
+  .ledger .ledger-name .ledger-day { display: block; }
+  .ledger tfoot .ledger-name { background: var(--card); }
+  /* The shadow at the trailing edge shows that more columns follow. It hides at the end of the scroll. */
+  [data-slot="table-container"]:has(> .ledger) {
+    background:
+      linear-gradient(to left, var(--card) 50%, transparent) right / 40px 100% no-repeat local,
+      linear-gradient(to left, rgb(0 0 0 / .14), transparent) right / 14px 100% no-repeat scroll;
+  }
 }
 .controls, .table-toolbar, .toolbar-actions { display: flex; align-items: end; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
 .table-toolbar { justify-content: space-between; align-items: center; }

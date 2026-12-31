@@ -795,36 +795,37 @@ export function ledgerTable({ rows, ...statement }) {
       .map((value) => text(value).length)
   );
   const cell = (value, className = '') => (
-    <TableCell role="cell" className={`ledger-amount ${className}`}>
+    <TableCell className={`ledger-amount ${className}`}>
       <bdi>{text(value)}</bdi>
     </TableCell>
   );
   const closing = (label, value) => (
-    <TableRow role="row" className="ledger-closing">
-      <TableCell role="cell" className="ledger-date" />
-      <TableHead role="rowheader" scope="row" colSpan={3}>{label}</TableHead>
+    <TableRow>
+      <TableCell className="ledger-date" />
+      <TableHead className="ledger-name" scope="row">{label}</TableHead>
+      {cell()}
+      {cell()}
       {cell(value)}
     </TableRow>
   );
-  // Roles keep the table readable to screen readers where a narrow card lays the rows out as a grid.
   return (
-    <Table role="table" className="table ledger" style={{ '--amount-chars': longest }}>
-      <TableHeader role="rowgroup">
-        <TableRow role="row">
-          <TableHead role="columnheader" className="ledger-date" scope="col">Date</TableHead>
-          <TableHead role="columnheader" className="ledger-name" scope="col">Description</TableHead>
+    <Table className="table ledger" style={{ '--amount-chars': longest }}>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="ledger-date" scope="col">Date</TableHead>
+          <TableHead className="ledger-name" scope="col">Description</TableHead>
           {['In', 'Out', 'Balance'].map((label) => (
-            <TableHead role="columnheader" key={label} className="ledger-amount" scope="col">{label}</TableHead>
+            <TableHead key={label} className="ledger-amount" scope="col">{label}</TableHead>
           ))}
         </TableRow>
       </TableHeader>
-      <TableBody role="rowgroup">
+      <TableBody>
         {rows.map(({ date, name = 'Opening balance', type, category, detail, link, balance, ...row }, index) => {
           const note = detail || category || typeNames[type];
           return (
-            <TableRow role="row" className={link ? 'record-row' : ''} key={index}>
-              <TableCell role="cell" className="ledger-date">{dateText(date)}</TableCell>
-              <TableCell role="cell" className="ledger-name">
+            <TableRow className={link ? 'record-row' : ''} key={index}>
+              <TableCell className="ledger-date">{dateText(date)}</TableCell>
+              <TableCell className="ledger-name">
                 {link ? (
                   <Button
                     variant="ghost"
@@ -849,10 +850,10 @@ export function ledgerTable({ rows, ...statement }) {
           );
         })}
       </TableBody>
-      <TableFooter role="rowgroup">
-        <TableRow role="row">
-          <TableCell role="cell" className="ledger-date" />
-          <TableHead role="rowheader" className="ledger-name" scope="row">Total</TableHead>
+      <TableFooter>
+        <TableRow>
+          <TableCell className="ledger-date" />
+          <TableHead className="ledger-name" scope="row">Total</TableHead>
           {cell(statement.in)}
           {cell(statement.out)}
           {cell()}
